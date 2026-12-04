@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://characters/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Rook"
+title = "Centinela de Hierro"
+beam_name = "¡CAÑÓN DE ESCORIA!"
+transform_name = "MODO ASEDIO"
+max_health = 900.0
+max_ki = 80.0
+ground_speed = 7.5
+fly_speed = 12.5
+dash_speed = 36.0
+melee_damage = 30.0
+heavy_damage = 80.0
+blast_damage = 18.0
+beam_damage = 180.0
+transform_power_mult = 1.3
+transform_speed_mult = 1.15
+body_scale = 1.08
+hair_style = 2
+armored = true
+skin_color = Color(0.7, 0.62, 0.55, 1)
+outfit_color = Color(0.32, 0.34, 0.38, 1)
+undersuit_color = Color(0.12, 0.12, 0.14, 1)
+accent_color = Color(0.62, 0.3, 0.15, 1)
+hair_color = Color(0.2, 0.2, 0.22, 1)
+hair_transformed_color = Color(1, 0.45, 0.2, 1)
+eye_color = Color(0.9, 0.35, 0.15, 1)
+eye_transformed_color = Color(1, 0.6, 0.2, 1)
+aura_color = Color(0.85, 0.55, 0.35, 1)
+aura_transformed_color = Color(1, 0.4, 0.15, 1)
+ki_color = Color(1, 0.5, 0.2, 1)

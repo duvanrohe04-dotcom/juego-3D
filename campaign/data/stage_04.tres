@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/heroes/brann.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/cobalt_plains.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "El Muro de Bronce"
+description = "Brann aguanta mucho castigo y pega fuerte. Usa el dash y las ráfagas de ki para no quedar atrapado."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 2
+aggression = 0.55
+think_min = 0.28
+think_max = 0.52
+clash_mash_rate = 5.5
+health_mult = 1.1
+damage_mult = 1.0
+xp_reward = 160

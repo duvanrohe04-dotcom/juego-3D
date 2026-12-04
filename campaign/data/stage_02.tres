@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/heroes/vexa.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/scarlet_crater.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Sombra en el Desierto"
+description = "Vexa te espera bajo la gigante roja. Es rápida: bloquea sus combos y responde."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 1
+aggression = 0.4
+think_min = 0.4
+think_max = 0.7
+clash_mash_rate = 4.0
+health_mult = 0.9
+damage_mult = 0.85
+xp_reward = 100

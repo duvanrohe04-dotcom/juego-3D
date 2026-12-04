@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="WorldData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://worlds/world_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Desierto de Ónix"
+subtitle = "Cráter Escarlata"
+random_seed = 21
+sky_top_color = Color(0.16, 0.04, 0.14, 1)
+sky_horizon_color = Color(1, 0.5, 0.28, 1)
+sun_color = Color(1, 0.6, 0.35, 1)
+sun_energy = 1.45
+sun_pitch = -18.0
+sun_yaw = -60.0
+ambient_energy = 0.5
+fog_color = Color(0.68, 0.36, 0.3, 1)
+fog_density = 0.0024
+ground_color_a = Color(0.5, 0.3, 0.22, 1)
+ground_color_b = Color(0.25, 0.13, 0.12, 1)
+rock_color = Color(0.36, 0.22, 0.2, 1)
+rock_style = 1
+rock_count = 50
+mountain_color = Color(0.34, 0.16, 0.16, 1)
+mountain_height = 0.85
+snow_color = Color(0.86, 0.55, 0.36, 1)
+snow_amount = 0.55
+floating_islands = false
+planet_color = Color(1, 0.35, 0.2, 1)
+planet_size = 320.0
+planet_direction = Vector3(-0.3, 0.15, -0.9)
+planet_ring = false
+moon_size = 0.0
+accent_color = Color(1, 0.55, 0.15, 1)
+flora_amount = 1100
+flora_base_color = Color(0.22, 0.1, 0.08, 1)
+flora_tip_color = Color(0.95, 0.55, 0.22, 1)
+cloud_amount = 0.45

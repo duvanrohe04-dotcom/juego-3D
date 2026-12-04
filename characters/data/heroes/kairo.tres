@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://characters/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Kairo"
+title = "El Viajero de las Estrellas"
+beam_name = "¡LANZA ASTRAL!"
+transform_name = "FORMA ASTRAL"
+max_health = 1000.0
+max_ki = 100.0
+ground_speed = 9.5
+fly_speed = 16.0
+dash_speed = 44.0
+melee_damage = 32.0
+heavy_damage = 85.0
+blast_damage = 22.0
+beam_damage = 210.0
+transform_power_mult = 1.45
+transform_speed_mult = 1.25
+body_scale = 1.0
+hair_style = 0
+armored = false
+skin_color = Color(0.96, 0.8, 0.66, 1)
+outfit_color = Color(0.05, 0.45, 0.5, 1)
+undersuit_color = Color(0.08, 0.08, 0.12, 1)
+accent_color = Color(0.95, 0.72, 0.2, 1)
+hair_color = Color(0.92, 0.93, 0.97, 1)
+hair_transformed_color = Color(0.45, 0.9, 1, 1)
+eye_color = Color(0.2, 0.5, 0.9, 1)
+eye_transformed_color = Color(0.6, 1, 1, 1)
+aura_color = Color(0.6, 0.85, 1, 1)
+aura_transformed_color = Color(0.3, 0.95, 1, 1)
+ki_color = Color(0.35, 0.85, 1, 1)

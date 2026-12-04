@@ -1,0 +1,45 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[animation]
+
+compatibility/default_parent_skeleton_in_mesh_instance_3d=true
+
+[application]
+
+config/name="Furia Astral"
+config/description="Juego de peleas 3D estilo anime con personajes y mundos originales."
+run/main_scene="res://ui/account/login_screen.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+
+[autoload]
+
+InputSetup="*res://core/input_setup.gd"
+GameEvents="*res://core/game_events.gd"
+GameSession="*res://core/game_session.gd"
+PlayerProfiles="*res://core/player_profiles.gd"
+Transition="*res://core/scene_transition.gd"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
+textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/screen_space_aa=1
+anti_aliasing/quality/msaa_3d.mobile=1

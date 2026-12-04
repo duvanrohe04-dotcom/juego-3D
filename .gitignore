@@ -1,0 +1,5 @@
+# Caché e importaciones de Godot 4
+.godot/
+*.import
+export_presets.cfg
+*.tmp

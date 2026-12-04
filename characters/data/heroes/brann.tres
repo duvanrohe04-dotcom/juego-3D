@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://characters/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Brann"
+title = "El Coloso de Bronce"
+beam_name = "¡RUGIDO TECTÓNICO!"
+transform_name = "FURIA TITÁNICA"
+max_health = 1250.0
+max_ki = 90.0
+ground_speed = 8.0
+fly_speed = 13.5
+dash_speed = 38.0
+melee_damage = 40.0
+heavy_damage = 110.0
+blast_damage = 26.0
+beam_damage = 240.0
+transform_power_mult = 1.4
+transform_speed_mult = 1.2
+body_scale = 1.15
+hair_style = 2
+armored = true
+skin_color = Color(0.58, 0.42, 0.33, 1)
+outfit_color = Color(0.2, 0.32, 0.15, 1)
+undersuit_color = Color(0.25, 0.17, 0.1, 1)
+accent_color = Color(0.75, 0.45, 0.2, 1)
+hair_color = Color(0.3, 0.15, 0.08, 1)
+hair_transformed_color = Color(1, 0.5, 0.1, 1)
+eye_color = Color(0.4, 0.3, 0.1, 1)
+eye_transformed_color = Color(1, 0.6, 0.1, 1)
+aura_color = Color(1, 0.6, 0.25, 1)
+aura_transformed_color = Color(1, 0.35, 0.05, 1)
+ki_color = Color(1, 0.55, 0.15, 1)

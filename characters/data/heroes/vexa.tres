@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://characters/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Vexa"
+title = "Reina del Eclipse"
+beam_name = "¡COLAPSO ECLIPSE!"
+transform_name = "FORMA ECLIPSE"
+max_health = 920.0
+max_ki = 110.0
+ground_speed = 10.5
+fly_speed = 17.5
+dash_speed = 48.0
+melee_damage = 28.0
+heavy_damage = 78.0
+blast_damage = 25.0
+beam_damage = 225.0
+transform_power_mult = 1.5
+transform_speed_mult = 1.3
+body_scale = 0.97
+hair_style = 1
+armored = true
+skin_color = Color(0.84, 0.68, 0.62, 1)
+outfit_color = Color(0.55, 0.05, 0.12, 1)
+undersuit_color = Color(0.1, 0.05, 0.08, 1)
+accent_color = Color(0.8, 0.82, 0.88, 1)
+hair_color = Color(0.14, 0.07, 0.2, 1)
+hair_transformed_color = Color(0.92, 0.86, 1, 1)
+eye_color = Color(0.7, 0.2, 0.3, 1)
+eye_transformed_color = Color(1, 0.2, 0.4, 1)
+aura_color = Color(0.85, 0.2, 0.45, 1)
+aura_transformed_color = Color(0.6, 0.2, 1, 1)
+ki_color = Color(0.95, 0.25, 0.6, 1)

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/enemies/nyra.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/celestial_sanctum.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Ojo de la Tormenta"
+description = "Nyra caza entre las islas flotantes. Vuela, se teletransporta y castiga cada error."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 2
+aggression = 0.5
+think_min = 0.32
+think_max = 0.6
+clash_mash_rate = 5.0
+health_mult = 1.0
+damage_mult = 0.95
+xp_reward = 130
