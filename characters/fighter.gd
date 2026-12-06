@@ -341,7 +341,7 @@ func _state_charge(delta: float) -> void:
 	ki = minf(ki + KI_CHARGE_RATE * delta, data.max_ki)
 	if fmod(state_time, 0.25) < delta:
 		GameEvents.camera_shake.emit(0.08, 0.25)
-	if fmod(state_time, 0.5) < delta:
+	if fmod(state_time, 0.85) < delta:  # el rugido dura 1 s: se encadena, no se amontona
 		Audio.play(&"charge", -3.5)  # rugido del aura mientras carga
 	if not _held(&"charge") or ki >= data.max_ki:
 		_enter(State.NORMAL)

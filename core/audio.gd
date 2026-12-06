@@ -12,7 +12,8 @@ extends Node
 
 const RATE := 44100      # música (calidad de CD; antes 22 kHz sonaba apagada y con aliasing)
 const SFX_RATE := 32000  # efectos: más brillo y transientes más nítidos
-const SFX_VOICES := 20
+const SFX_VOICES := 32
+const MAX_SAME := 3  # como mucho 3 copias del mismo efecto sonando a la vez
 const CONFIG_PATH := "user://audio.cfg"
 
 ## nombre -> [duración en s (incluye la cola de reverberación), nivel de pico, variantes]
@@ -58,7 +59,9 @@ var _enabled := true
 var _sfx := {}
 var _music := {}
 var _voices: Array[AudioStreamPlayer] = []
-var _next_voice := 0
+var _voice_sound: Array[StringName] = []
+var _voice_start: Array[int] = []
+var _voice_end: Array[int] = []  # ms en que termina lo que suena en cada voz
 var _last_play := {}
 var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
@@ -79,11 +82,14 @@ func _ready() -> void:
 	for i in SFX_VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = &"SFX"
-		# En la web, el modo «muestra» no reproduce los WAV comprimidos (QOA): se fuerza el
-		# modo flujo, que los decodifica el propio motor y suena igual en todas partes.
-		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+		# Web: los efectos (PCM sin comprimir) los toca el navegador, como la música; si los
+		# mezclara el motor en el hilo del juego, cada fotograma lento los entrecortaría.
+		p.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if _web_music else AudioServer.PLAYBACK_TYPE_STREAM
 		add_child(p)
 		_voices.append(p)
+		_voice_sound.append(&"")
+		_voice_start.append(0)
+		_voice_end.append(0)
 	_music_a = _make_music_player()
 	_music_b = _make_music_player()
 	_music_active = _music_a
@@ -125,13 +131,46 @@ func play(sound: StringName, volume_db := 0.0) -> void:
 	if now - int(_last_play.get(sound, -1000)) < 35:
 		return  # el mismo sonido dos veces en el mismo instante solo satura
 	_last_play[sound] = now
-	var p := _voices[_next_voice]
-	_next_voice = (_next_voice + 1) % _voices.size()
+	var i := _pick_voice(sound, now)
+	var p := _voices[i]
 	var variants: Array = _sfx[sound]
-	p.stream = variants[randi() % variants.size()]
+	var stream: AudioStream = variants[randi() % variants.size()]
+	var pitch := 1.0 if sound in STEADY_PITCH else randf_range(0.95, 1.05)
+	p.stream = stream
 	p.volume_db = volume_db
-	p.pitch_scale = 1.0 if sound in STEADY_PITCH else randf_range(0.93, 1.07)
+	p.pitch_scale = pitch
 	p.play()
+	_voice_sound[i] = sound
+	_voice_start[i] = now
+	_voice_end[i] = now + int(stream.get_length() / pitch * 1000.0)
+
+
+## Elige con qué voz suena un efecto. Antes se usaban en rueda sin mirar si seguían
+## sonando: en plena pelea una explosión de 2 s se cortaba en seco a la mitad para tocar
+## otro golpe (se oía «bugueado»). Ahora: una voz libre; si el mismo efecto ya suena
+## MAX_SAME veces, se reemplaza el más viejo de ellos; y si no queda ninguna libre, la
+## que está más cerca de terminar (ya casi en silencio).
+func _pick_voice(sound: StringName, now: int) -> int:
+	var same: Array[int] = []
+	for i in _voices.size():
+		if _voice_end[i] > now and _voice_sound[i] == sound:
+			same.append(i)
+	if same.size() >= MAX_SAME:
+		var oldest := same[0]
+		for i in same:
+			if _voice_start[i] < _voice_start[oldest]:
+				oldest = i
+		return oldest
+	var best := 0
+	var best_left := 1 << 30
+	for i in _voices.size():
+		var left := _voice_end[i] - now
+		if left <= 0:
+			return i
+		if left < best_left:
+			best_left = left
+			best = i
+	return best
 
 
 func play_music(track: StringName) -> void:
@@ -156,9 +195,8 @@ func play_music(track: StringName) -> void:
 		if _web_music:
 			# Modo «muestra»: el navegador no sigue bien los cambios de volumen continuos;
 			# entra a volumen pleno (el silenciado lo hace el bus).
-			# -6.5 dB: música + efectos (limitados a -6.5 dB) nunca pasan del máximo del navegador
-			# (medido: con -4 y -5 dB el peor pico de una ráfaga de explosiones quedó en 0.99).
-			incoming.volume_db = -6.5
+			# Un poco más baja que en PC: en la web no pasa por el limitador del bus de música.
+			incoming.volume_db = -3.0
 			incoming.play()
 		else:
 			incoming.volume_db = -50.0
@@ -228,12 +266,8 @@ func _setup_buses() -> void:
 			AudioServer.add_bus_effect(idx, limiter)
 	# Salida general con limitador de verdad (res://default_bus_layout.tres): antes, una
 	# explosión con varios golpes a la vez sumaba más del máximo y la tarjeta de sonido
-	# recortaba la onda = chasquidos. En la web la música la suma el navegador aparte (no
-	# pasa por este limitador), así que los efectos dejan sitio a la música.
-	if _web_music and AudioServer.get_bus_effect_count(0) > 0:
-		var master := AudioServer.get_bus_effect(0, 0) as AudioEffectHardLimiter
-		if master:
-			master.ceiling_db = -6.5
+	# recortaba la onda = chasquidos. En la web música y efectos los toca el navegador y
+	# el limitador es un compresor del propio navegador (export_presets.cfg, head_include).
 	_apply_volumes()
 
 
