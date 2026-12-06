@@ -31,6 +31,12 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	_root = root
+	# Los botones quedan fuera de la muesca / cámara del teléfono (zona segura).
+	var safe := Platform.safe_margins(get_viewport())
+	root.offset_left = safe.x
+	root.offset_top = safe.y
+	root.offset_right = -safe.z
+	root.offset_bottom = -safe.w
 
 	_combat = Control.new()
 	_combat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

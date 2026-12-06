@@ -40,13 +40,17 @@ func _ready() -> void:
 	add_child(camera)
 	camera.follow(player)
 
+	# En un teléfono, HUD y botones más grandes para leerse y pulsarse bien (antes de
+	# armarlos: así la zona segura se calcula ya con la escala final).
+	get_tree().root.content_scale_factor = Platform.ui_scale() if Platform.wants_touch_controls() else 1.0
+
 	var hud := BattleHUD.new()
 	add_child(hud)
 	hud.setup(player, rival, world)
 
 	add_child(TouchControls.new())  # se muestran solos en móvil o al tocar la pantalla
-	# En un teléfono, HUD y botones más grandes para leerse y pulsarse bien.
-	get_tree().root.content_scale_factor = Platform.ui_scale() if Platform.wants_touch_controls() else 1.0
+
+	_warm_up_effects(player.global_position + Vector3.UP * 1.4)
 
 	var battle := BattleManager.new()
 	battle.name = "BattleManager"
@@ -60,6 +64,33 @@ func _ready() -> void:
 	if "--ko-test" in args:  # el rival cae a los 3 s: pantalla de resultado (para capturas)
 		await get_tree().create_timer(3.0).timeout
 		rival.force_knock_out()
+
+
+## Dibuja una vez cada tipo de efecto (rayo, explosión, chispas, polvo...) mientras la
+## transición aún tapa la pantalla: así sus sombreadores se compilan aquí y no a mitad de
+## pelea (en teléfonos y en la web el primer rayo congelaba el juego un instante).
+func _warm_up_effects(at: Vector3) -> void:
+	var holder := Node3D.new()
+	holder.name = "Precarga"
+	add_child(holder)
+	var color := Color(0.4, 0.8, 1.0)
+	Effects.burst(holder, at, color, 0.4, 0.2)
+	Effects.impact_star(holder, at, color, 0.4)
+	Effects.sparks(holder, at, color, 4, 1.0)
+	Effects.shockwave(holder, at, color, 0.5)
+	Effects.vanish(holder, at, color)
+	Effects.dust(holder, at, 0.4)
+	Effects.puff(holder, at, 0.3)
+	for alpha in [1.0, 0.6]:  # núcleo opaco y capa translúcida (ki, rayos, orbes)
+		var orb := MeshInstance3D.new()
+		orb.mesh = Effects.sphere_mesh(0.05)
+		orb.material_override = Effects.glow_material(color, 4.0, alpha)
+		holder.add_child(orb)
+		orb.global_position = at
+	for i in 3:
+		await get_tree().process_frame
+	if is_instance_valid(holder):
+		holder.queue_free()
 
 
 func _exit_tree() -> void:
@@ -95,6 +126,8 @@ func _handle_bench(args: PackedStringArray) -> void:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
 		worst = maxf(worst, (now - last) / 1000.0)
+		if now - last > 150000:  # tirón: cuándo pasó (para buscar su causa)
+			print("BENCH tiron %.0f ms a los %.1f s" % [(now - last) / 1000.0, (now - start) / 1000000.0])
 		last = now
 		frames += 1
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)

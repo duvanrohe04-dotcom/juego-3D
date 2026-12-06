@@ -19,6 +19,7 @@ config/description="Juego de peleas 3D estilo anime con personajes y mundos orig
 run/main_scene="res://ui/account/login_screen.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
+config/quit_on_go_back=false
 
 [autoload]
 
@@ -29,6 +30,7 @@ PlayerProfiles="*res://core/player_profiles.gd"
 Transition="*res://core/scene_transition.gd"
 Graphics="*res://core/graphics.gd"
 Audio="*res://core/audio.gd"
+MobileSupport="*res://core/mobile_support.gd"
 
 [display]
 
@@ -41,6 +43,7 @@ window/handheld/orientation=4
 [rendering]
 
 renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
 textures/default_filters/anisotropic_filtering_level=4

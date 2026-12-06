@@ -237,11 +237,14 @@ func _show_login() -> void:
 		else:
 			set_status(_status, error)
 			password.clear()
-			password.grab_focus()
+			if not Platform.is_touch():
+				password.grab_focus()
 	enter.pressed.connect(submit)
 	password.text_submitted.connect(func(_t: String) -> void: submit.call())
 	user.text_submitted.connect(func(_t: String) -> void: password.grab_focus())
-	(password if not user.text.is_empty() else user).grab_focus.call_deferred()
+	# En el teléfono el teclado no se abre solo: tapaba la pantalla nada más entrar.
+	if not Platform.is_touch():
+		(password if not user.text.is_empty() else user).grab_focus.call_deferred()
 
 
 # --- Crear cuenta -----------------------------------------------------------------
@@ -273,7 +276,8 @@ func _show_register() -> void:
 	confirm.text_submitted.connect(func(_t: String) -> void: submit.call())
 	user.text_submitted.connect(func(_t: String) -> void: password.grab_focus())
 	password.text_submitted.connect(func(_t: String) -> void: confirm.grab_focus())
-	user.grab_focus.call_deferred()
+	if not Platform.is_touch():
+		user.grab_focus.call_deferred()
 
 ## Casilla dibujada: rombo vacío o marcado con el check dorado.
 func _check_box(on: bool) -> Texture2D:

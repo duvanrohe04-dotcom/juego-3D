@@ -17,6 +17,14 @@ const CONFIG_PATH := "user://graphics.cfg"
 var level := Quality.ALTO
 ## Multiplicador manual de resolución 3D: < 1 más rápido, > 1 supermuestreo (nitidez 4K).
 var resolution_scale := 1.0
+## Ajuste automático (solo teléfonos): si el juego va lento, baja la resolución 3D y,
+## si no basta, la calidad. Así cada teléfono encuentra solo su punto fluido.
+var _auto_scale := 1.0
+var _fps_time := 0.0
+var _fps_frames := 0
+var _good_windows := 0
+var _settle := 4.0
+var _scene_id := 0
 
 signal changed
 
@@ -24,6 +32,58 @@ signal changed
 func _ready() -> void:
 	_load()
 	apply_global()
+	set_process(Platform.is_mobile() or "--auto-quality" in OS.get_cmdline_user_args())
+
+
+func _process(delta: float) -> void:
+	# Tras cambiar de escena se espera a que todo cargue antes de medir.
+	var scene := get_tree().current_scene
+	var id := scene.get_instance_id() if scene else 0
+	if id != _scene_id:
+		_scene_id = id
+		_settle = 4.0
+		_reset_fps()
+	if get_tree().paused:
+		return
+	# Un cuadro larguísimo = app en segundo plano, pestaña oculta o carga: no cuenta.
+	if delta > 0.25:
+		_reset_fps()
+		_settle = maxf(_settle, 1.0)
+		return
+	_settle -= delta
+	if _settle > 0.0:
+		return
+	_fps_time += delta
+	_fps_frames += 1
+	if _fps_time < 2.5:
+		return
+	var fps := _fps_frames / _fps_time
+	_reset_fps()
+	if fps < 46.0:
+		_good_windows = 0
+		if _auto_scale > 0.66:
+			_auto_scale = maxf(0.62, _auto_scale - 0.13)
+			apply_global()
+		elif level > Quality.BAJO:
+			_auto_scale = 0.85
+			set_level(level - 1)
+		_settle = 1.5
+	elif fps > 57.0 and _auto_scale < 1.0:
+		_good_windows += 1
+		if _good_windows >= 4:  # solo sube si va sobrado un buen rato
+			_good_windows = 0
+			_auto_scale = minf(1.0, _auto_scale + 0.07)
+			apply_global()
+
+
+func _reset_fps() -> void:
+	_fps_time = 0.0
+	_fps_frames = 0
+
+
+## Renderizador OpenGL (web y teléfonos): sin FXAA ni efectos de pantalla de Vulkan.
+func is_compatibility() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
 
 ## ¿El proyecto corre en Forward+? Solo ahí existen SSAO / SSIL / SSR / TAA.
@@ -89,6 +149,7 @@ func apply_global() -> void:
 		var height := float(DisplayServer.window_get_size().y)  # píxeles reales de la pantalla
 		if height > 0.0:
 			scale = minf(scale, target_height / height)
+		scale *= _auto_scale
 		# 60 FPS como tope: suficiente para pelear y ahorra batería y calor.
 		Engine.max_fps = 60
 	scale = clampf(scale, 0.4, 2.0)
@@ -100,7 +161,11 @@ func apply_global() -> void:
 	# MSAA 4x es caro (cada píxel ×4): el contorno toon ya define bien los bordes, así que
 	# 2x basta en Medio/Alto y 4x queda para Ultra.
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if level <= Quality.MEDIO else Viewport.SCREEN_SPACE_AA_DISABLED
+	if Platform.is_mobile():
+		# En el teléfono cada muestra extra cuesta mucho: MSAA solo desde Alto.
+		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X][level]
+	var fxaa := level <= Quality.MEDIO and not is_compatibility()  # FXAA no existe en OpenGL
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
 	if is_forward_plus():
 		vp.use_taa = level >= Quality.ALTO
 	# Sombras direccionales más suaves (PCSS) en calidad alta.
@@ -123,7 +188,8 @@ func apply_environment(env: Environment) -> void:
 	env.tonemap_white = 6.0
 
 	# Bloom / glow: resplandor cinematográfico que crece con la calidad.
-	env.glow_enabled = true
+	# En el teléfono, calidad Baja sin resplandor (es de lo más caro en móvil).
+	env.glow_enabled = not (Platform.is_mobile() and level == Quality.BAJO)
 	env.glow_intensity = [0.55, 0.7, 0.85, 1.0][level]
 	env.glow_strength = 1.0
 	# Poco "bloom" global y umbral alto: solo brillan de verdad las auras y la energía,
@@ -161,9 +227,12 @@ func shadow_distance() -> float:
 
 ## Ajusta la luz del sol (suavidad y división de sombras) a la calidad.
 func configure_sun(light: DirectionalLight3D) -> void:
+	# Calidad Baja en el teléfono: sin sombras del sol (ahorra una pasada entera de dibujo).
+	light.shadow_enabled = not (Platform.is_mobile() and level == Quality.BAJO)
 	light.directional_shadow_max_distance = shadow_distance()
 	light.shadow_blur = [1.8, 1.5, 1.2, 1.0][level]
-	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if level <= Quality.MEDIO \
+	light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Platform.is_mobile() and level <= Quality.MEDIO \
+		else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if level <= Quality.MEDIO or Platform.is_mobile() \
 		else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 
 

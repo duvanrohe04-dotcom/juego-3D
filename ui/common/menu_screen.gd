@@ -161,6 +161,12 @@ func _build_frame() -> void:
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.theme = UIStyle.theme()
 	layer.add_child(ui)
+	# Fuera de la muesca / cámara del teléfono (zona segura).
+	var safe := Platform.safe_margins(get_viewport())
+	ui.offset_left = safe.x
+	ui.offset_top = safe.y
+	ui.offset_right = -safe.z
+	ui.offset_bottom = -safe.w
 
 	ui.add_child(_vignette())
 	ui.add_child(_shade(Vector2(0, 0), Vector2(0, 1), 0.7, 0.32))   # arriba

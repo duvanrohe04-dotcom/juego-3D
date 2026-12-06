@@ -95,8 +95,11 @@ func setup(player: Fighter, rival: Fighter, world: WorldData) -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 26)
+	# Fuera de la muesca / cámara del teléfono (zona segura).
+	var safe := Platform.safe_margins(get_viewport())
+	var sides := {"left": safe.x, "top": safe.y, "right": safe.z, "bottom": safe.w}
+	for side in sides:
+		margin.add_theme_constant_override("margin_" + side, 26 + int(sides[side]))
 	_root.add_child(margin)
 
 	var column := VBoxContainer.new()

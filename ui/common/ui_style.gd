@@ -172,6 +172,8 @@ static func field(placeholder: String, secret := false, icon_name := "") -> Line
 	var e := LineEdit.new()
 	e.placeholder_text = placeholder
 	e.secret = secret
+	# Teclado del teléfono adecuado: el de contraseña no sugiere ni recuerda palabras.
+	e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_PASSWORD if secret else LineEdit.KEYBOARD_TYPE_DEFAULT
 	e.custom_minimum_size = Vector2(0, 56)
 	e.add_theme_font_override("font", font("strong"))
 	e.add_theme_font_size_override("font_size", 22)

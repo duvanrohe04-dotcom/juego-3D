@@ -34,6 +34,8 @@ uniform float cloud_drift = 1.0;
 uniform float aurora_amount = 0.0;
 uniform vec3 aurora_color_a : source_color;
 uniform vec3 aurora_color_b : source_color;
+// Modo ligero (teléfonos): menos capas de ruido, sin cirros ni estrellas fugaces.
+uniform bool lite = false;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -52,7 +54,8 @@ float noise(vec3 x) {
 float fbm(vec3 p) {
 	float v = 0.0;
 	float a = 0.5;
-	for (int i = 0; i < 4; i++) {
+	int octaves = lite ? 3 : 4;
+	for (int i = 0; i < octaves; i++) {
 		v += a * noise(p);
 		p = p * 2.03 + vec3(1.7, 9.2, 3.1);
 		a *= 0.5;
@@ -85,7 +88,7 @@ vec4 clouds(vec3 d, vec3 sdir, bool has_sun) {
 		cover = smoothstep(lo, lo + 0.14, c);
 		cover *= smoothstep(-0.01, 0.035, h) * (1.0 - smoothstep(0.22, 0.55, h));
 		if (cover > 0.002) {
-			float c2 = fbm(vec3(cp * 0.85 + sd2 * 0.18, 0.5));
+			float c2 = lite ? c - 0.02 : fbm(vec3(cp * 0.85 + sd2 * 0.18, 0.5));
 			float light = clamp((c - c2) * 5.0 + 0.55, 0.0, 1.0);
 			col = mix(shade, lit, light);
 			float edge = smoothstep(0.0, 0.35, cover) * (1.0 - smoothstep(0.35, 0.9, cover));
@@ -97,7 +100,7 @@ vec4 clouds(vec3 d, vec3 sdir, bool has_sun) {
 
 	// Cirros: vetas finas y estiradas en lo alto, con deriva más rápida.
 	float wisp = 0.0;
-	if (h > 0.08 && h < 0.95) {
+	if (!lite && h > 0.08 && h < 0.95) {
 		vec2 hp = d.xz / (h + 0.3) + drift * 2.3;
 		float w = fbm(vec3(hp.x * 0.7, hp.y * 2.6, 7.0));
 		wisp = smoothstep(0.55, 0.78, w) * smoothstep(0.08, 0.3, h) * (1.0 - smoothstep(0.65, 0.95, h)) * cloud_amount * 0.4;
@@ -143,7 +146,7 @@ void sky() {
 			col += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.9, 0.7), hash(cell + 5.5)) * star * star_amount * 2.2 * up;
 		}
 		// Estrellas fugaces: una cabeza brillante con estela, cruzando en diagonal.
-		if (star_amount > 0.25) {
+		if (star_amount > 0.25 && !lite) {
 			float az = atan(d.z, d.x);
 			float el = asin(clamp(d.y, -1.0, 1.0));
 			for (int m = 0; m < 2; m++) {
@@ -849,6 +852,7 @@ func _build_environment() -> void:
 	sky_material.set_shader_parameter("aurora_color_b", data.planet_color.lerp(Color(0.5, 0.4, 1.0), 0.4))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
+	sky_material.set_shader_parameter("lite", Platform.is_mobile())
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	# El cielo se anima (TIME): sus reflejos se actualizan repartidos en varios cuadros.
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL

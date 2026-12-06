@@ -87,6 +87,9 @@ jobs:
           GODOT_ANDROID_KEYSTORE_RELEASE_USER: furiaastral
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'furiaastral' }}
         run: |
+          # Cada compilación lleva un número de versión mayor: Android la instala como actualización.
+          sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"1.0.${{ github.run_number }}\"/" export_presets.cfg
           ~/godot/godot --headless --path . --export-release "Android" sitio/descargas/FuriaAstral-Android.apk
 
       - name: Página de descargas
