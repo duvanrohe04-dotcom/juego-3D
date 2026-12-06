@@ -705,6 +705,7 @@ func _build_pause_menu() -> void:
 		var world_button := UIStyle.button("Cambiar de mundo", UIStyle.CYAN, false, "planet")
 		world_button.pressed.connect(_next_world)
 		left.add_child(world_button)
+	left.add_child(AudioToggles.row())  # música y sonido: pausar / silenciar
 	var leave := UIStyle.button("Salir a niveles" if GameSession.is_stage_mode() else "Salir al perfil", UIStyle.ERROR, false, "exit")
 	leave.pressed.connect(_leave)
 	left.add_child(leave)

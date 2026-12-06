@@ -8,6 +8,7 @@ extends Node
 
 var _shifted: CanvasLayer
 var _shift := 0.0
+var _rotated := false  # web en vertical con el juego girado: el teclado queda a la derecha
 
 
 func _ready() -> void:
@@ -53,14 +54,15 @@ func _process(delta: float) -> void:
 	var target := 0.0
 	if layer:
 		var keyboard := _keyboard_height()
-		var window_h := float(DisplayServer.window_get_size().y)
-		if keyboard > 0.0 and window_h > 0.0:
-			var view_h := get_viewport().get_visible_rect().size.y
-			var keyboard_top := view_h - keyboard * view_h / window_h
-			target = clampf(focus.get_global_rect().end.y + 28.0 - keyboard_top, 0.0, view_h * 0.6)
+		var window_len := float(DisplayServer.window_get_size().x if _rotated else DisplayServer.window_get_size().y)
+		if keyboard > 0.0 and window_len > 0.0:
+			var view_len := get_viewport().get_visible_rect().size.x if _rotated else get_viewport().get_visible_rect().size.y
+			var keyboard_start := view_len - keyboard * view_len / window_len
+			var field_end := focus.get_global_rect().end.x if _rotated else focus.get_global_rect().end.y
+			target = clampf(field_end + 28.0 - keyboard_start, 0.0, view_len * 0.6)
 	if layer != _shifted and _shifted:
 		if is_instance_valid(_shifted):
-			_shifted.offset.y = 0.0
+			_shifted.offset = Vector2.ZERO
 		_shifted = null
 		_shift = 0.0
 	if layer:
@@ -70,17 +72,21 @@ func _process(delta: float) -> void:
 	_shift = lerpf(_shift, target, clampf(delta * 14.0, 0.0, 1.0))
 	if target == 0.0 and _shift < 0.5:
 		_shift = 0.0
-	_shifted.offset.y = -_shift
+	_shifted.offset = Vector2(-_shift, 0.0) if _rotated else Vector2(0.0, -_shift)
 	if _shift == 0.0 and target == 0.0:
 		_shifted = null
 
 
 ## Alto del teclado en píxeles reales de la ventana (0 si está cerrado).
+## En la web con el juego girado (iPhone en vertical) el teclado queda a la derecha del
+## juego: `_rotated` lo indica y la interfaz se desplaza en horizontal.
 func _keyboard_height() -> float:
 	if OS.has_feature("web"):
 		var value: Variant = JavaScriptBridge.eval(
-			"window.visualViewport ? Math.max(0, window.innerHeight - window.visualViewport.height) * window.devicePixelRatio : 0", true)
-		return float(value) if value != null else 0.0
+			"window.__furiaTeclado ? window.__furiaTeclado() : ((window.visualViewport ? Math.max(0, window.innerHeight - window.visualViewport.height) * window.devicePixelRatio : 0) + ',0')", true)
+		var parts := str(value).split(",")
+		_rotated = parts.size() > 1 and parts[1] == "1"
+		return float(parts[0])
 	return float(DisplayServer.virtual_keyboard_get_height())
 
 

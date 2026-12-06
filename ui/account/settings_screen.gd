@@ -264,6 +264,8 @@ func _sound_card() -> Control:
 	column.add_theme_constant_override("separation", 10)
 	for kind in ["music", "sfx"]:
 		column.add_child(_subheading("spark", "MÚSICA" if kind == "music" else "EFECTOS", gold))
+		var toggle := AudioToggles.make("music" if kind == "music" else "sfx")
+		column.add_child(toggle)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		column.add_child(row)

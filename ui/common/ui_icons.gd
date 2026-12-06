@@ -5,6 +5,10 @@ extends RefCounted
 ## de icono del botón. Uso: UIIcons.get_icon("star", 32)
 
 const SHAPES := {
+	"music": '<path d="M9 3.5 L21 1.5 V16 A3.4 3.4 0 1 1 18.2 12.9 V6.2 L11.8 7.3 V18.5 A3.4 3.4 0 1 1 9 15.4 Z"/>',
+	"music_off": '<path fill-opacity="0.5" d="M9 3.5 L21 1.5 V16 A3.4 3.4 0 1 1 18.2 12.9 V6.2 L11.8 7.3 V18.5 A3.4 3.4 0 1 1 9 15.4 Z"/><path d="M3 3.6 L20.4 21" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
+	"speaker": '<path d="M2.5 9 H7 L12.5 4.5 V19.5 L7 15 H2.5 Z"/><path d="M15.6 8.6 A4.8 4.8 0 0 1 15.6 15.4 M18.4 5.6 A9 9 0 0 1 18.4 18.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>',
+	"speaker_off": '<path fill-opacity="0.5" d="M2.5 9 H7 L12.5 4.5 V19.5 L7 15 H2.5 Z"/><path d="M15.5 9 L21.5 15 M21.5 9 L15.5 15" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/>',
 	"play": '<path d="M7 3.5 L20.5 12 L7 20.5 Z"/>',
 	"back": '<path d="M15.5 3.5 L7 12 L15.5 20.5 L18.5 17.5 L13 12 L18.5 6.5 Z"/>',
 	"next": '<path d="M8.5 3.5 L17 12 L8.5 20.5 L5.5 17.5 L11 12 L5.5 6.5 Z"/>',

@@ -6,8 +6,12 @@ extends RefCounted
 static var touch_active := false
 
 
+## Para pruebas en PC: `-- --mobile` hace que el juego se comporte como en un teléfono.
+static var _force_mobile := "--mobile" in OS.get_cmdline_user_args()
+
+
 static func is_mobile() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	return _force_mobile or OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
 ## Mostrar controles táctiles desde el inicio (móvil o `-- --touch` para probar en PC).

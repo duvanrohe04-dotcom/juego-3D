@@ -39,9 +39,15 @@ func _ready() -> void:
 	if requires_login and not PlayerProfiles.is_signed_in() and not PlayerProfiles.try_auto_sign_in():
 		go.call_deferred(LOGIN_SCENE)
 		return
+	var timing := "--time-build" in OS.get_cmdline_user_args()
+	var t0 := Time.get_ticks_msec()
 	_build_backdrop()
+	var t1 := Time.get_ticks_msec()
 	_build_frame()
+	var t2 := Time.get_ticks_msec()
 	_build_screen()
+	if timing:
+		print("MENU motor+autoloads: %d ms | fondo 3D+luchador: %d ms | marco: %d ms | pantalla: %d ms" % [t0, t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
 	_intro()
 	_handle_capture(OS.get_cmdline_user_args())
 
@@ -192,6 +198,7 @@ func _build_frame() -> void:
 	bar_right.add_theme_constant_override("separation", 12)
 	bar_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_child(bar_right)
+	bar_right.add_child(AudioToggles.row(true))  # música y efectos: pausar / silenciar
 	if show_player_chip and PlayerProfiles.is_signed_in():
 		bar_right.add_child(_player_chip())
 

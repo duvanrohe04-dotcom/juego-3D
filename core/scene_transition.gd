@@ -42,6 +42,7 @@ var _busy := false
 
 
 func _ready() -> void:
+	var _t0 := Time.get_ticks_msec()
 	layer = 120
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().root.theme = UIStyle.theme()
@@ -71,6 +72,8 @@ func _ready() -> void:
 	_star.modulate = Color(UIStyle.GOLD, 0.0)
 	_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_star)
+	if "--time-build" in OS.get_cmdline_user_args():
+		print("AUTOLOAD Transition (tema+iconos): %d ms, arranque en %d ms" % [Time.get_ticks_msec() - _t0, _t0])
 
 
 func _process(delta: float) -> void:

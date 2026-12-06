@@ -108,6 +108,7 @@ func _handle_bench(args: PackedStringArray) -> void:
 		return
 	print("BENCH carga: %d ms" % Time.get_ticks_msec())
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0  # sin el tope de 60 FPS del móvil: se mide el costo real
 	await get_tree().create_timer(1.5).timeout  # deja que arranque la pelea
 	var vp := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)

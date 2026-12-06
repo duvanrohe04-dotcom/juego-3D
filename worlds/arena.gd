@@ -635,22 +635,29 @@ func build(world: WorldData) -> void:
 		_scars.append(Vector4.ZERO)
 		_scar_heat.append(Vector4.ZERO)
 		_scar_age.append(0.0)
-	_build_environment()
-	_build_sun()
-	_build_ground()
-	_build_arena_ring()
-	_build_rocks()
-	_build_flora()
-	_build_terrain()
-	if data.cloud_sea:
-		_build_cloud_sea()
-	_build_sky_body(data.planet_color, data.planet_size, data.planet_direction, data.planet_ring, 1.0)
-	_build_sky_body(data.moon_color, data.moon_size, data.moon_direction, false, 0.0)
-	if data.floating_islands:
-		_build_floating_islands()
-	_build_sky_life()
-	_build_weather()
-	_build_motes()
+	var timing := "--time-build" in OS.get_cmdline_user_args()
+	var t0 := Time.get_ticks_msec()
+	var steps: Array[Callable] = [
+		_build_environment, _build_sun, _build_ground, _build_arena_ring, _build_rocks,
+		_build_flora, _build_terrain,
+		func() -> void:
+			if data.cloud_sea:
+				_build_cloud_sea(),
+		func() -> void:
+			_build_sky_body(data.planet_color, data.planet_size, data.planet_direction, data.planet_ring, 1.0)
+			_build_sky_body(data.moon_color, data.moon_size, data.moon_direction, false, 0.0),
+		func() -> void:
+			if data.floating_islands:
+				_build_floating_islands(),
+		_build_sky_life, _build_weather, _build_motes]
+	var names := ["entorno", "sol", "suelo", "anillo", "rocas", "flora", "terreno", "mar de nubes", "astros", "islas", "vida del cielo", "clima", "motas"]
+	for i in steps.size():
+		var s := Time.get_ticks_msec()
+		steps[i].call()
+		if timing:
+			print("BUILD %s: %d ms" % [names[i], Time.get_ticks_msec() - s])
+	if timing:
+		print("BUILD arena total: %d ms" % (Time.get_ticks_msec() - t0))
 
 
 ## Deja una cicatriz en el suelo (cráter chamuscado con grietas y brasas del color
@@ -974,9 +981,11 @@ func _rock_materials() -> void:
 func _build_rocks() -> void:
 	_rock_materials()
 	var placed := 0
-	while placed < data.rock_count:
+	# En el teléfono, menos rocas (cada una son varios objetos y sombras).
+	var rock_total := int(data.rock_count * (0.65 if Platform.is_mobile() else 1.0))
+	while placed < rock_total:
 		var center := Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(RING_RADIUS + 10.0, PLAY_RADIUS)
-		var group := mini(_rng.randi_range(1, 4), data.rock_count - placed)
+		var group := mini(_rng.randi_range(1, 4), rock_total - placed)
 		for k in group:
 			placed += 1
 			var pos := center
@@ -1092,8 +1101,9 @@ func _make_rock(pos: Vector3, size: float) -> void:
 		part.material_override = extra[1]
 		part.position = extra[2]
 		part.rotation = extra[3]
-		if extra[1] == crystal_material:
-			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Piedritas, esquirlas y cristales: sin sombra (no se nota) y solo se dibujan de cerca.
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.visibility_range_end = 70.0 if Platform.is_mobile() else 110.0
 		rock.add_child(part)
 	add_child(rock)
 	rock.position = pos

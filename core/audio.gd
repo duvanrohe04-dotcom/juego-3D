@@ -48,6 +48,11 @@ const STEADY_PITCH := [&"ui_click", &"ui_hover", &"ui_whoosh", &"announce", &"vi
 
 var music_volume := 0.6
 var sfx_volume := 1.0
+## Interruptores: la música se pausa (y sigue donde iba) y los efectos se silencian.
+var music_enabled := true
+var sfx_enabled := true
+
+signal audio_changed
 
 var _enabled := true
 var _sfx := {}
@@ -66,6 +71,7 @@ var _cancel := [false]  # compartido con el hilo de síntesis (Array = referenci
 
 
 func _ready() -> void:
+	var _t0 := Time.get_ticks_msec()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_load()
 	_setup_buses()
@@ -91,8 +97,13 @@ func _ready() -> void:
 		AudioServer.set_bus_mute(0, true)
 	get_tree().node_added.connect(_on_node_added)
 	GameEvents.announce.connect(func(_text: String, _color: Color) -> void: play(&"announce", -5.0))
-	_thread = Thread.new()
-	_thread.start(_render_all)
+	# Lo normal: cargar los sonidos ya generados (res://audio, ver tools/render_audio.gd).
+	# Si faltaran, se sintetizan como antes en un hilo.
+	if not _load_prerendered():
+		_thread = Thread.new()
+		_thread.start(_render_all)
+	if "--time-build" in OS.get_cmdline_user_args():
+		print("AUTOLOAD Audio: %d ms, arranque en %d ms" % [Time.get_ticks_msec() - _t0, _t0])
 
 
 func _exit_tree() -> void:
@@ -104,7 +115,7 @@ func _exit_tree() -> void:
 # --- API ------------------------------------------------------------------------------
 
 func play(sound: StringName, volume_db := 0.0) -> void:
-	if not _enabled or not _sfx.has(sound):
+	if not _enabled or not sfx_enabled or not _sfx.has(sound):
 		return
 	var now := Time.get_ticks_msec()
 	if now - int(_last_play.get(sound, -1000)) < 35:
@@ -137,6 +148,7 @@ func play_music(track: StringName) -> void:
 		incoming.stream = _music[track]
 		incoming.volume_db = -50.0
 		incoming.play()
+		incoming.stream_paused = not music_enabled
 		_fade_tween.tween_property(incoming, "volume_db", 0.0, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_fade_tween.chain().tween_callback(outgoing.stop)
 	_music_active = incoming
@@ -151,6 +163,20 @@ func stinger(won: bool) -> void:
 	await get_tree().create_timer(2.4, true, false, true).timeout
 	if _wanted_music == &"":
 		play_music(&"menu")
+
+
+func set_music_enabled(on: bool) -> void:
+	music_enabled = on
+	_save()
+	_apply_volumes()
+	audio_changed.emit()
+
+
+func set_sfx_enabled(on: bool) -> void:
+	sfx_enabled = on
+	_save()
+	_apply_volumes()
+	audio_changed.emit()
 
 
 func set_music_volume(value: float) -> void:
@@ -186,7 +212,12 @@ func _apply_volumes() -> void:
 			continue
 		var v: float = pair[1]
 		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(v, 0.0001)))
-		AudioServer.set_bus_mute(idx, v <= 0.001)
+		var on: bool = music_enabled if pair[0] == &"Music" else sfx_enabled
+		AudioServer.set_bus_mute(idx, v <= 0.001 or not on)
+	# Pausa real de la música (reanuda donde iba, no desde el principio).
+	for player in [_music_a, _music_b]:
+		if player != null:
+			player.stream_paused = not music_enabled
 
 
 func _make_music_player() -> AudioStreamPlayer:
@@ -218,20 +249,54 @@ func _load() -> void:
 	if cfg.load(CONFIG_PATH) == OK:
 		music_volume = clampf(float(cfg.get_value("audio", "music", music_volume)), 0.0, 1.0)
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx", sfx_volume)), 0.0, 1.0)
+		music_enabled = bool(cfg.get_value("audio", "music_on", true))
+		sfx_enabled = bool(cfg.get_value("audio", "sfx_on", true))
 
 
 func _save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
+	cfg.set_value("audio", "music_on", music_enabled)
+	cfg.set_value("audio", "sfx_on", sfx_enabled)
 	cfg.save(CONFIG_PATH)
 
 
 # --- Síntesis (hilo aparte) -------------------------------------------------------------
 
-## Orden pensado para lo que se oye primero: sonidos de interfaz (inmediatos),
-## música del menú, efectos de combate y por último la música de combate.
+## Carga los efectos y la música generados de antemano. Devuelve false si falta alguno.
+func _load_prerendered() -> bool:
+	var loaded := {}
+	for sound in SFX:
+		var variants: Array = []
+		for v in int(SFX[sound][2]):
+			var path := "res://audio/sfx/%s_%d.wav" % [sound, v]
+			if not ResourceLoader.exists(path):
+				return false
+			variants.append(load(path))
+		loaded[sound] = variants
+	var tracks := {}
+	for track in [&"menu", &"battle"]:
+		var path := "res://audio/%s.wav" % track
+		if not ResourceLoader.exists(path):
+			return false
+		var stream := load(path) as AudioStreamWAV
+		if stream == null:
+			return false
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = int(stream.get_length() * stream.mix_rate)
+		tracks[track] = stream
+	_sfx.merge(loaded, true)
+	_music.merge(tracks, true)
+	if _wanted_music != &"":
+		play_music(_wanted_music)
+	return true
+
+## Respaldo si faltan los archivos: sintetiza en un hilo. Orden pensado para lo que se oye
+## primero: sonidos de interfaz, música del menú, efectos de combate y música de combate.
 func _render_all() -> void:
+	var t0 := Time.get_ticks_msec()
 	var ui: Array = []
 	var combat: Array = []
 	for sound in SFX:
@@ -242,11 +307,16 @@ func _render_all() -> void:
 	_render_sfx_group(ui)
 	if _cancel[0]:
 		return
+	var t1 := Time.get_ticks_msec()
 	_on_music_ready.call_deferred(&"menu", _render_menu().to_stream(0.7))
+	var t2 := Time.get_ticks_msec()
 	_render_sfx_group(combat)
 	if _cancel[0]:
 		return
+	var t3 := Time.get_ticks_msec()
 	_on_music_ready.call_deferred(&"battle", _render_battle().to_stream(0.75))
+	if "--time-build" in OS.get_cmdline_user_args():
+		print("AUDIO ui: %d ms  menu: %d ms  combate: %d ms  musica combate: %d ms  total %d" % [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3, Time.get_ticks_msec() - t0])
 
 
 func _render_sfx_group(names: Array) -> void:

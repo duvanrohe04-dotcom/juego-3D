@@ -20,10 +20,11 @@ var resolution_scale := 1.0
 ## Ajuste automático (solo teléfonos): si el juego va lento, baja la resolución 3D y,
 ## si no basta, la calidad. Así cada teléfono encuentra solo su punto fluido.
 var _auto_scale := 1.0
-var _fps_time := 0.0
-var _fps_frames := 0
+var _window_time := 0.0
+var _window_frames := 0
+var _window_slow := 0
 var _good_windows := 0
-var _settle := 4.0
+var _settle := 2.5
 var _scene_id := 0
 
 signal changed
@@ -41,34 +42,37 @@ func _process(delta: float) -> void:
 	var id := scene.get_instance_id() if scene else 0
 	if id != _scene_id:
 		_scene_id = id
-		_settle = 4.0
-		_reset_fps()
+		_settle = 2.5
+		_reset_window()
 	if get_tree().paused:
 		return
 	# Un cuadro larguísimo = app en segundo plano, pestaña oculta o carga: no cuenta.
 	if delta > 0.25:
-		_reset_fps()
+		_reset_window()
 		_settle = maxf(_settle, 1.0)
 		return
 	_settle -= delta
 	if _settle > 0.0:
 		return
-	_fps_time += delta
-	_fps_frames += 1
-	if _fps_time < 2.5:
+	_window_time += delta
+	_window_frames += 1
+	if delta > 0.0255:  # más lento que ~40 FPS
+		_window_slow += 1
+	if _window_time < 2.0:
 		return
-	var fps := _fps_frames / _fps_time
-	_reset_fps()
-	if fps < 46.0:
+	# Va lento si muchos cuadros (no uno suelto, como un tirón al compilar) pasan de 25 ms.
+	var slow_ratio := float(_window_slow) / maxf(_window_frames, 1)
+	_reset_window()
+	if slow_ratio > 0.4:
 		_good_windows = 0
 		if _auto_scale > 0.66:
-			_auto_scale = maxf(0.62, _auto_scale - 0.13)
+			_auto_scale = maxf(0.62, _auto_scale - 0.15)
 			apply_global()
 		elif level > Quality.BAJO:
 			_auto_scale = 0.85
 			set_level(level - 1)
-		_settle = 1.5
-	elif fps > 57.0 and _auto_scale < 1.0:
+		_settle = 1.0
+	elif slow_ratio < 0.03 and _auto_scale < 1.0:
 		_good_windows += 1
 		if _good_windows >= 4:  # solo sube si va sobrado un buen rato
 			_good_windows = 0
@@ -76,10 +80,10 @@ func _process(delta: float) -> void:
 			apply_global()
 
 
-func _reset_fps() -> void:
-	_fps_time = 0.0
-	_fps_frames = 0
-
+func _reset_window() -> void:
+	_window_time = 0.0
+	_window_frames = 0
+	_window_slow = 0
 
 ## Renderizador OpenGL (web y teléfonos): sin FXAA ni efectos de pantalla de Vulkan.
 func is_compatibility() -> bool:
@@ -103,7 +107,8 @@ func _load() -> void:
 		level = clampi(int(cfg.get_value("graphics", "level", Quality.ALTO)), 0, Quality.ULTRA)
 		resolution_scale = clampf(float(cfg.get_value("graphics", "resolution_scale", 1.0)), 0.6, 2.0)
 	elif Platform.is_mobile():
-		level = Quality.MEDIO
+		# El navegador del teléfono rinde bastante menos que la app: empieza en Bajo.
+		level = Quality.BAJO if OS.has_feature("web") else Quality.MEDIO
 	# Override por línea de comandos para pruebas: godot -- --quality=0..3 --res-scale=1.5
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--quality="):
