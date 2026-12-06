@@ -24,9 +24,16 @@ extends Resource
 
 @export_group("Aspecto")
 @export var body_scale := 1.0
+## Complexión: < 1 más fino (hombros, brazos y piernas), > 1 más corpulento.
+@export_range(0.8, 1.3, 0.01) var bulk := 1.0
 ## 0 = cresta en abanico, 1 = trenza con cuernos, 2 = moño
 @export_enum("Cresta", "Trenza", "Moño") var hair_style := 0
 @export var armored := false
+## Tela con física: bufanda (dos colas al viento) o capa.
+@export_enum("Nada", "Bufanda", "Capa") var cloth := 0
+@export var cloth_color := Color(0.8, 0.16, 0.14)
+## Celebración al ganar.
+@export_enum("Puño al cielo", "Brazos cruzados", "Bíceps") var victory_pose := 0
 @export var skin_color := Color(0.95, 0.8, 0.66)
 @export var outfit_color := Color(0.1, 0.45, 0.5)
 @export var undersuit_color := Color(0.08, 0.08, 0.12)

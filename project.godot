@@ -26,6 +26,8 @@ GameEvents="*res://core/game_events.gd"
 GameSession="*res://core/game_session.gd"
 PlayerProfiles="*res://core/player_profiles.gd"
 Transition="*res://core/scene_transition.gd"
+Graphics="*res://core/graphics.gd"
+Audio="*res://core/audio.gd"
 
 [display]
 

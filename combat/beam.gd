@@ -81,6 +81,7 @@ func _check_hits() -> void:
 			target.receive_hit(damage, direction * 32.0 + Vector3.UP * 4.0, owner_fighter, true)
 			Effects.burst(get_parent(), chest, color, 7.0, 0.6)
 			Effects.shockwave(get_parent(), chest, color, 10.0)
+			Audio.play(&"boom")
 			GameEvents.camera_shake.emit(0.9, 0.5)
 			stop()
 			return
@@ -93,6 +94,7 @@ func _check_hits() -> void:
 	if tip.y <= 0.2:
 		Effects.burst(get_parent(), tip, color, 9.0, 0.7)
 		Effects.crater(get_parent(), tip, 5.0)
+		Audio.play(&"boom")
 		GameEvents.camera_shake.emit(0.7, 0.4)
 		stop()
 	elif length >= MAX_LENGTH:

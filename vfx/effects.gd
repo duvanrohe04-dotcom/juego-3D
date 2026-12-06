@@ -4,7 +4,16 @@ extends RefCounted
 ## estilo anime del juego: estrella de impacto, estelas de chispas alineadas con
 ## su velocidad, doble onda de choque y polvo al caer. Todos se autodestruyen.
 
+## Densidad de partículas según la calidad gráfica (la fija el autoload Graphics).
+## Mantiene fluido el combate intenso en GPU integrada sin perder el espectáculo.
+static var vfx_scale := 1.0
+
 static var _star_material_cache := {}
+# Mallas y materiales compartidos: los efectos salen muy seguido (cada golpe, cada paso).
+static var _mesh_cache := {}
+static var _spark_material_cache := {}
+static var _dust_mesh: QuadMesh
+static var _dust_fade: Gradient
 
 
 static func glow_material(color: Color, energy := 3.0, alpha := 1.0) -> StandardMaterial3D:
@@ -32,7 +41,7 @@ static func sphere_mesh(radius: float, segments := 24) -> SphereMesh:
 ## Esfera de energía que crece y se desvanece, con luz y estrella de impacto.
 static func burst(parent: Node, pos: Vector3, color: Color, size := 2.0, duration := 0.4) -> void:
 	var instance := MeshInstance3D.new()
-	instance.mesh = sphere_mesh(0.5, 16)
+	instance.mesh = _cached_mesh("burst", func() -> Mesh: return sphere_mesh(0.5, 16))
 	var mat := glow_material(color, 5.0, 0.9)
 	instance.material_override = mat
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -40,17 +49,19 @@ static func burst(parent: Node, pos: Vector3, color: Color, size := 2.0, duratio
 	instance.global_position = pos
 	instance.scale = Vector3.ONE * size * 0.2
 
-	var light := OmniLight3D.new()
-	light.light_color = color
-	light.light_energy = 6.0
-	light.omni_range = size * 4.0
-	instance.add_child(light)
-
 	var tween := instance.create_tween().set_parallel(true)
 	tween.tween_property(instance, "scale", Vector3.ONE * size, duration).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tween.tween_property(mat, "albedo_color", Color(0, 0, 0, 0), duration)
 	tween.tween_property(mat, "emission_energy_multiplier", 0.0, duration)
-	tween.tween_property(light, "light_energy", 0.0, duration)
+	# Luz dinámica solo en estallidos grandes (lanzamientos, KO, rayos): en cada golpe
+	# pequeño salían decenas de luces por segundo y hundían los FPS en combate.
+	if size >= 2.5:
+		var light := OmniLight3D.new()
+		light.light_color = color
+		light.light_energy = 6.0
+		light.omni_range = size * 4.0
+		instance.add_child(light)
+		tween.tween_property(light, "light_energy", 0.0, duration)
 	tween.chain().tween_callback(instance.queue_free)
 	impact_star(parent, pos, color.lightened(0.4), size * 0.6)
 
@@ -95,15 +106,20 @@ static func _star_material(color: Color) -> StandardMaterial3D:
 
 ## Chispas que salen disparadas en todas direcciones, estiradas según su velocidad.
 static func sparks(parent: Node, pos: Vector3, color: Color, amount := 24, speed := 12.0) -> void:
-	var streak := BoxMesh.new()
-	streak.size = Vector3(0.035, 0.42, 0.035)
+	var streak := _cached_mesh("streak", func() -> Mesh:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.035, 0.42, 0.035)
+		return box)
+	var key := color.to_html()
+	if not _spark_material_cache.has(key):
+		_spark_material_cache[key] = glow_material(color.lightened(0.3), 7.0)
 	var particles := CPUParticles3D.new()
 	particles.one_shot = true
 	particles.explosiveness = 1.0
-	particles.amount = amount
+	particles.amount = maxi(4, int(amount * vfx_scale))
 	particles.lifetime = 0.4
 	particles.mesh = streak
-	particles.material_override = glow_material(color.lightened(0.3), 7.0)
+	particles.material_override = _spark_material_cache[key]
 	particles.particle_flag_align_y = true
 	particles.direction = Vector3.UP
 	particles.spread = 180.0
@@ -128,13 +144,14 @@ static func sparks(parent: Node, pos: Vector3, color: Color, amount := 24, speed
 ## Doble anillo de energía que se expande en el plano horizontal.
 static func shockwave(parent: Node, pos: Vector3, color: Color, radius := 8.0) -> void:
 	for i in 2:
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.88 if i == 0 else 0.94
-		torus.outer_radius = 1.0
-		torus.rings = 40
-		torus.ring_segments = 6
 		var instance := MeshInstance3D.new()
-		instance.mesh = torus
+		instance.mesh = _cached_mesh("ring%d" % i, func() -> Mesh:
+			var torus := TorusMesh.new()
+			torus.inner_radius = 0.88 if i == 0 else 0.94
+			torus.outer_radius = 1.0
+			torus.rings = 40
+			torus.ring_segments = 6
+			return torus)
 		var mat := glow_material(color if i == 0 else color.lightened(0.5), 4.0 if i == 0 else 6.0, 0.8)
 		instance.material_override = mat
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -158,13 +175,14 @@ static func vanish(parent: Node, pos: Vector3, color: Color) -> void:
 
 ## Marca oscura en el suelo que se desvanece con el tiempo, con una nube de polvo.
 static func crater(parent: Node, pos: Vector3, radius := 3.0) -> void:
-	var disc := CylinderMesh.new()
-	disc.top_radius = radius
-	disc.bottom_radius = radius * 1.15
-	disc.height = 0.06
-	disc.radial_segments = 20
 	var instance := MeshInstance3D.new()
-	instance.mesh = disc
+	instance.mesh = _cached_mesh("crater%.1f" % radius, func() -> Mesh:
+		var disc := CylinderMesh.new()
+		disc.top_radius = radius
+		disc.bottom_radius = radius * 1.15
+		disc.height = 0.06
+		disc.radial_segments = 20
+		return disc)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.05, 0.04, 0.04, 0.85)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -182,24 +200,12 @@ static func crater(parent: Node, pos: Vector3, radius := 3.0) -> void:
 
 ## Nube de polvo que se abre en anillo a ras de suelo.
 static func dust(parent: Node, pos: Vector3, radius := 2.0) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = UIStyle.glow_texture()
-	var puff := QuadMesh.new()
-	puff.size = Vector2.ONE * 1.4
-	puff.material = mat
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
-	fade.colors = PackedColorArray([Color(0.8, 0.75, 0.7, 0.0), Color(0.75, 0.7, 0.65, 0.55), Color(0.7, 0.65, 0.6, 0.0)])
 	var particles := CPUParticles3D.new()
 	particles.one_shot = true
 	particles.explosiveness = 0.95
 	particles.amount = 14
 	particles.lifetime = 0.9
-	particles.mesh = puff
+	particles.mesh = _dust_quad()
 	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	particles.emission_ring_axis = Vector3.UP
 	particles.emission_ring_radius = radius * 0.4
@@ -214,9 +220,91 @@ static func dust(parent: Node, pos: Vector3, radius := 2.0) -> void:
 	particles.damping_max = radius * 4.0
 	particles.scale_amount_min = 1.0
 	particles.scale_amount_max = 2.2
-	particles.color_ramp = fade
+	particles.color_ramp = _dust_ramp()
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(particles)
 	particles.global_position = pos
 	particles.emitting = true
 	parent.get_tree().create_timer(1.5).timeout.connect(particles.queue_free)
+
+
+## Bocanada pequeña de polvo (pasos, aterrizajes suaves).
+static func puff(parent: Node, pos: Vector3, size := 1.0) -> void:
+	var particles := CPUParticles3D.new()
+	particles.one_shot = true
+	particles.explosiveness = 0.9
+	particles.amount = 6
+	particles.lifetime = 0.6
+	particles.mesh = _dust_quad()
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	particles.emission_sphere_radius = 0.15 * size
+	particles.direction = Vector3(0, 0.4, 0)
+	particles.spread = 80.0
+	particles.flatness = 0.6
+	particles.initial_velocity_min = 0.8 * size
+	particles.initial_velocity_max = 2.0 * size
+	particles.damping_min = 3.0
+	particles.damping_max = 5.0
+	particles.scale_amount_min = 0.35 * size
+	particles.scale_amount_max = 0.8 * size
+	particles.color_ramp = _dust_ramp()
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(particles)
+	particles.global_position = pos
+	particles.emitting = true
+	parent.get_tree().create_timer(0.9).timeout.connect(particles.queue_free)
+
+
+## Emisor continuo de polvo a ras de suelo (vuelo rasante). Se enciende con `emitting`.
+static func dust_emitter() -> CPUParticles3D:
+	var particles := CPUParticles3D.new()
+	particles.emitting = false
+	particles.local_coords = false
+	particles.amount = 26
+	particles.lifetime = 0.8
+	particles.mesh = _dust_quad()
+	particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	particles.emission_ring_axis = Vector3.UP
+	particles.emission_ring_radius = 1.1
+	particles.emission_ring_inner_radius = 0.4
+	particles.emission_ring_height = 0.05
+	particles.direction = Vector3(1, 0.25, 0)
+	particles.spread = 180.0
+	particles.flatness = 0.85
+	particles.initial_velocity_min = 2.5
+	particles.initial_velocity_max = 5.0
+	particles.damping_min = 4.0
+	particles.damping_max = 6.0
+	particles.scale_amount_min = 0.7
+	particles.scale_amount_max = 1.6
+	particles.color_ramp = _dust_ramp()
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return particles
+
+
+static func _cached_mesh(key: String, make: Callable) -> Mesh:
+	if not _mesh_cache.has(key):
+		_mesh_cache[key] = make.call()
+	return _mesh_cache[key]
+
+
+static func _dust_quad() -> QuadMesh:
+	if _dust_mesh == null:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_texture = UIStyle.glow_texture()
+		_dust_mesh = QuadMesh.new()
+		_dust_mesh.size = Vector2.ONE * 1.4
+		_dust_mesh.material = mat
+	return _dust_mesh
+
+
+static func _dust_ramp() -> Gradient:
+	if _dust_fade == null:
+		_dust_fade = Gradient.new()
+		_dust_fade.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+		_dust_fade.colors = PackedColorArray([Color(0.8, 0.75, 0.7, 0.0), Color(0.75, 0.7, 0.65, 0.55), Color(0.7, 0.65, 0.6, 0.0)])
+	return _dust_fade

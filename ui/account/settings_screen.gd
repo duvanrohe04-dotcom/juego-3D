@@ -2,7 +2,7 @@ extends MenuScreen
 ## Editar perfil, en dos tarjetas separadas:
 ## «Personalizar» (emblema y lema) y «Seguridad» (contraseña y eliminar cuenta).
 
-const CARD_WIDTH := 520.0
+const CARD_WIDTH := 460.0
 
 var _delete_armed := false
 
@@ -19,8 +19,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_screen() -> void:
 	var accent := PlayerProfiles.emblem_color()
+	# Todo el contenido va en un contenedor con desplazamiento: así el panel de
+	# Gráficos de abajo nunca se recorta, sea cual sea el tamaño de la ventana.
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
 	var outer := HBoxContainer.new()
-	body.add_child(outer)
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(outer)
 	outer.add_child(UIStyle.spacer(true, false))
 
 	var stack := VBoxContainer.new()
@@ -41,6 +48,13 @@ func _build_screen() -> void:
 	var security := _security_card()
 	security.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	cards.add_child(security)
+
+	var third := VBoxContainer.new()
+	third.add_theme_constant_override("separation", 20)
+	third.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cards.add_child(third)
+	third.add_child(_graphics_card(accent))
+	third.add_child(_sound_card())
 
 
 # --- Personalizar -----------------------------------------------------------------
@@ -176,6 +190,104 @@ func _security_card() -> Control:
 			set_status(status, error))
 	column.add_child(status)
 	return parts[0]
+
+
+# --- Gráficos ---------------------------------------------------------------------
+
+const QUALITY_TIPS := ["Máximo rendimiento", "Equilibrado", "Recomendado", "Calidad máxima"]
+const RES_PRESETS := [
+	{"label": "Rendimiento", "scale": 0.75},
+	{"label": "Nativo", "scale": 1.0},
+	{"label": "Nítido ×1.5", "scale": 1.5},
+	{"label": "4K ×2", "scale": 2.0},
+]
+
+
+func _graphics_card(accent: Color) -> Control:
+	var cyan := UIStyle.CYAN
+	var parts := card("GRÁFICOS", cyan, CARD_WIDTH)
+	var column: VBoxContainer = parts[1]
+	column.add_theme_constant_override("separation", 12)
+
+	column.add_child(_subheading("spark", "CALIDAD", cyan))
+	column.add_child(wrapped(UIStyle.label(
+		"Más calidad = mejor iluminación, sombras y antialiasing. Baja si notas tirones.", 16, UIStyle.MUTED)))
+	var quality_row := HBoxContainer.new()
+	quality_row.add_theme_constant_override("separation", 10)
+	column.add_child(quality_row)
+	for i in Graphics.NAMES.size():
+		var selected := i == Graphics.level
+		var btn := UIStyle.button(Graphics.NAMES[i], cyan, selected)
+		btn.custom_minimum_size.x = 96
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func() -> void:
+			Graphics.set_level(i)
+			Transition.reload())  # recarga el fondo para ver el cambio al instante
+		quality_row.add_child(btn)
+	column.add_child(UIStyle.label("» %s: %s" % [Graphics.quality_name(), QUALITY_TIPS[Graphics.level]], 16, cyan.lightened(0.2)))
+
+	column.add_child(UIStyle.fade_line(cyan, 2))
+	column.add_child(_subheading("spark", "RESOLUCIÓN 3D", cyan))
+	column.add_child(wrapped(UIStyle.label(
+		"Supermuestreo para una nitidez de 4K en equipos potentes; reduce si va lento.", 16, UIStyle.MUTED)))
+	var res_row := HBoxContainer.new()
+	res_row.add_theme_constant_override("separation", 10)
+	column.add_child(res_row)
+	for preset in RES_PRESETS:
+		var scale: float = preset["scale"]
+		var selected := is_equal_approx(scale, Graphics.resolution_scale)
+		var btn := UIStyle.button(String(preset["label"]), cyan, selected)
+		btn.custom_minimum_size.x = 96
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func() -> void:
+			Graphics.set_resolution_scale(scale)
+			Transition.reload())
+		res_row.add_child(btn)
+
+	# Estado del renderizador: deja claro qué extras (SSAO, reflejos) están disponibles.
+	var note := "Forward+ activo: en Ultra se añaden oclusión ambiental, luz indirecta y reflejos." if Graphics.is_forward_plus() \
+		else "Renderizador Mobile (fluido en GPU integrada). Para SSAO y reflejos en Ultra, cambia el proyecto a Forward+ y reinicia."
+	column.add_child(UIStyle.fade_line(cyan, 2))
+	column.add_child(wrapped(UIStyle.label(note, 15, UIStyle.MUTED)))
+	return parts[0]
+
+
+# --- Sonido -----------------------------------------------------------------------
+
+const VOLUME_STEPS := [["Apagado", 0.0], ["Bajo", 0.3], ["Medio", 0.6], ["Alto", 1.0]]
+
+
+func _sound_card() -> Control:
+	var gold := UIStyle.GOLD
+	var parts := card("SONIDO", gold, CARD_WIDTH)
+	var column: VBoxContainer = parts[1]
+	column.add_theme_constant_override("separation", 10)
+	for kind in ["music", "sfx"]:
+		column.add_child(_subheading("spark", "MÚSICA" if kind == "music" else "EFECTOS", gold))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		column.add_child(row)
+		_fill_volume_row(row, kind)
+	return parts[0]
+
+
+## Botones de volumen; se rehacen al elegir para marcar el nuevo (sin recargar la pantalla).
+func _fill_volume_row(row: HBoxContainer, kind: String) -> void:
+	for child in row.get_children():
+		child.queue_free()
+	var current: float = Audio.music_volume if kind == "music" else Audio.sfx_volume
+	for step in VOLUME_STEPS:
+		var value: float = step[1]
+		var btn := UIStyle.button(String(step[0]), UIStyle.GOLD, absf(value - current) < 0.05)
+		btn.custom_minimum_size.x = 96
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func() -> void:
+			if kind == "music":
+				Audio.set_music_volume(value)
+			else:
+				Audio.set_sfx_volume(value)
+			_fill_volume_row.call_deferred(row, kind))
+		row.add_child(btn)
 
 
 ## Subtítulo de sección: icono + texto en mayúsculas del color de la tarjeta.

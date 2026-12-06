@@ -92,6 +92,7 @@ func _run(change: Callable, speed := 1.0) -> void:
 	if _busy:
 		return
 	_busy = true
+	Audio.play(&"ui_whoosh")
 	_rect.visible = true
 	_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	_material.set_shader_parameter("reverse", false)

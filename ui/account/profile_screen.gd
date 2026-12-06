@@ -156,6 +156,12 @@ func _fighter_picker(account: Dictionary) -> Control:
 	var record_label := UIStyle.label("Pelea con él en todos los modos  ·  %d V · %d D" % [int(record["wins"]), int(record["losses"])], 15, UIStyle.MUTED)
 	record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	middle.add_child(record_label)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 8
+	middle.add_child(gap)
+	var bars := _fighter_stat_bars(character)
+	bars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	middle.add_child(bars)
 
 	var next := UIStyle.button("", character.aura_color, false, "next")
 	next.custom_minimum_size = Vector2(60, 60)
@@ -170,6 +176,36 @@ func _fighter_picker(account: Dictionary) -> Control:
 	previous.pressed.connect(choose.bind(-1))
 	next.pressed.connect(choose.bind(1))
 	return parts[0]
+
+
+## Barras comparativas del luchador (Vida / Velocidad / Poder), normalizadas sobre el roster.
+func _fighter_stat_bars(character: CharacterData) -> Control:
+	var max_hp := 1.0
+	var max_spd := 1.0
+	var max_pow := 1.0
+	for path in GameSession.ROSTER:
+		var c := load(path) as CharacterData
+		max_hp = maxf(max_hp, c.max_health)
+		max_spd = maxf(max_spd, c.ground_speed + c.fly_speed + c.dash_speed)
+		max_pow = maxf(max_pow, c.melee_damage + c.heavy_damage)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
+	var rows := [
+		["VIDA", character.max_health, max_hp, UIStyle.SUCCESS],
+		["VELOCIDAD", character.ground_speed + character.fly_speed + character.dash_speed, max_spd, UIStyle.CYAN],
+		["PODER", character.melee_damage + character.heavy_damage, max_pow, UIStyle.GOLD],
+	]
+	for r in rows:
+		var caption := UIStyle.label(r[0], 14, UIStyle.MUTED)
+		caption.custom_minimum_size.x = 92
+		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		grid.add_child(caption)
+		var bar := UIStyle.bar(r[1], r[2], r[3], Vector2(240, 12))
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		grid.add_child(bar)
+	return grid
 
 
 func _play_card(accent: Color) -> Control:

@@ -103,8 +103,16 @@ Para probar uno directamente: `godot --path . res://main.tscn -- --stage=3`.
 ## Mundos
 
 - **Planeta Veyra**: llanuras de cobalto con agujas de piedra, un planeta con anillo y una luna.
-- **Desierto de Ónix**: cráter escarlata al atardecer bajo una gigante roja.
-- **Santuario Celeste**: ruinas de pilares con islas flotantes.
+  Una **bandada de aves** cruza el cielo y la hierba se mece con el viento.
+- **Desierto de Ónix**: cráter escarlata al atardecer bajo una gigante roja, con **brasas**
+  que ascienden del suelo caliente.
+- **Santuario Celeste**: ruinas de pilares con **islas flotantes** que suben y bajan,
+  **pétalos** en el aire y una **aurora** tenue en lo alto.
+
+Los mundos están **vivos e interactúan con la pelea**: las nubes derivan y se deforman, cruzan
+**estrellas fugaces**, y la **hierba reacciona** a los luchadores (se aparta de ellos y se agita
+más fuerte cuando alguien **carga energía**). Las rocas, pilares y obeliscos siguen siendo
+**destructibles**.
 
 ## Estructura
 
@@ -138,31 +146,53 @@ ui/touch/        controles táctiles para móvil
   Se crean con `UIStyle.shard()`, `UIStyle.panel_style()` y `SlantBar`.
 - **Tipografía**: Bahnschrift (o Segoe UI / Roboto si no está), en cursiva forzada para títulos.
 - **Iconos**: dibujados en SVG dentro de `ui_icons.gd` (`UIStyle.icon("crown", color)`), sin archivos de imagen.
-- **Mundos**: cielo con nebulosa, estrellas y nubes; suelo con círculo rúnico y emblema que brillan con el `accent_color`
-  de cada mundo; rocas y montañas con piedra estilizada (degradado por altura, estratos, polvo o nieve arriba);
-  hierba que se mece con el viento (`flora_*` en cada mundo, una sola malla instanciada) y polvo de luz flotando.
-- **Rendimiento**: renderizador *Mobile*, mallas y materiales compartidos, partículas por CPU y pocas luces con sombra.
+- **Mundos**: cielo con nebulosa, estrellas, **estrellas fugaces**, **aurora** y nubes que **derivan**;
+  suelo con círculo rúnico y emblema que brillan con el `accent_color` de cada mundo; rocas y montañas con
+  piedra estilizada (degradado por altura, estratos, polvo o nieve arriba); **hierba interactiva** que se mece
+  con el viento y se aparta de los luchadores (`flora_*` y `wind_strength` por mundo, una sola malla instanciada);
+  **aves, pétalos o brasas** según el mundo (`sky_life`), **islas flotantes** que suben y bajan, y polvo de luz.
+- **Rendimiento**: renderizador *Mobile*; cada luchador es **un solo esqueleto con una malla** (~9 dibujos en vez
+  de ~130); mallas y materiales compartidos y cacheados, partículas por CPU reutilizadas y pocas luces con sombra.
+  El cielo vivo es casi todo shader (coste fijo) y la hierba reactiva se actualiza a ~20 Hz.
 
 ## Personajes por dentro
 
-Cada luchador se arma por código con piezas y articulaciones: cadera, pecho, cabeza,
-hombros, **codos**, caderas y **rodillas**. Así puede ponerse en guardia (puños a la altura
-del mentón), doblar las piernas al correr y al volar, y estirar el brazo al golpear.
-Los materiales usan sombreado **toon** y un **contorno negro** (la malla inflada y vista por
-dentro) para el aspecto de anime. Los ojos tienen blanco, iris, pupila y brillo.
-Para retocar el diseño, todo está en `characters/fighter_model.gd`:
-`_build_legs`, `_build_torso`, `_build_head`, `_build_arms` y `_guard_pose`.
+Cada luchador se arma por código, pero ya no es un montón de piezas sueltas: es un
+**esqueleto** (`Skeleton3D`) con una **sola malla** con *skinning* dividida en 6 superficies
+(cuerpo, metal, pelo, cara, iris y brillo). Así un luchador pasó de ~130 dibujos a ~9, y toda
+la animación es mover huesos. Los materiales usan sombreado **toon** y un **contorno negro**
+(la malla inflada y vista por dentro); el fogonazo al recibir un golpe va por emisión, sin
+recompilar. La malla se cachea por tipo de personaje, así que crear varios es casi gratis.
+
+La animación no usa clips grabados, sino **poses + muelles**: cada estado (guardia, correr,
+volar, golpear, cargar, KO…) define una pose y los huesos llegan a ella con muelles amortiguados
+(se integran a 90 Hz), de modo que todo tiene inercia y rebote. Encima va la **física secundaria**:
+bufandas, capas y trenzas cuelgan de la gravedad y el aire con retardo, el pelo se inclina con el
+viento y la cara parpadea, abre la boca y mueve las cejas. Hay además un **saludo de honor** al
+empezar (puño contra la palma con una reverencia) y **poses de victoria** al ganar.
+
+Para retocar el diseño, todo está en `characters/fighter_model.gd`: construcción
+(`_build_legs`, `_build_torso`, `_build_head`, `_build_arms`, `_build_cloth`, pelos) y poses
+(`_pose_guard`, `_pose_fly`, `_pose_attack`, `_pose_victory`, `_pose_salute`…).
+
+**Galería de poses** (herramienta de desarrollo) para revisar diseño y animación sin jugar:
+`godot --path . res://tools/pose_gallery.tscn -- --chars=all --poses=all`
+(opciones: `--chars=0,1,2` · `--poses=guard,run,fly` · `--world=0..2` · `--zoom` · `--turn=90` ·
+`--at=0.5` fase del golpe · `--capture=ruta.png --capture-time=4`).
+
 ### Añadir un personaje
-1. Duplica `characters/data/heroes/kairo.tres`, cambia nombre, colores, estadísticas y estilo de pelo.
-2. Añade la ruta a `ROSTER` en `core/game_session.gd`.
+1. Duplica `characters/data/heroes/kairo.tres`, cambia nombre, colores y estadísticas.
+2. En el grupo **Aspecto** ajusta: `bulk` (complexión), `hair_style` (cresta / trenza / moño),
+   `armored`, `cloth` (nada / bufanda / capa) con su `cloth_color`, y `victory_pose`.
+3. Añade la ruta a `ROSTER` en `core/game_session.gd`.
 
 ### Añadir un mundo
 1. Duplica un `.tres` de `worlds/data/` y ajusta cielo, suelo, rocas y astros.
+   La vida y el ambiente se eligen con `sky_life` (aves / pétalos / brasas), `aurora`,
+   `animated_clouds` y `wind_strength`.
 2. Añade la ruta a `WORLDS` en `core/game_session.gd`.
 
 ## Próximos pasos
 
-- Cambiar los cuerpos hechos con piezas por modelos 3D propios (Blender o VRoid Studio)
-  con animaciones de Mixamo. Solo hay que reemplazar `fighter_model.gd`.
 - Texturas 4K y cielos HDRI de Poly Haven (CC0) para los mundos.
 - Sonido y música, menú de selección y más ataques especiales por personaje.

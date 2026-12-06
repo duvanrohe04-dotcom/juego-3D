@@ -69,6 +69,7 @@ func _physics_process(delta: float) -> void:
 		_shake_timer = 0.15
 		GameEvents.camera_shake.emit(0.25, 0.2)
 		Effects.sparks(get_parent(), global_position, a.color.lerp(b.color, randf()), 16, 14.0)
+		Audio.play(&"clash", -2.0)
 
 	if balance >= WIN_THRESHOLD:
 		_resolve(a, b)
@@ -98,6 +99,7 @@ func _resolve(winner: Beam, loser: Beam) -> void:
 	victim.receive_hit(damage, push_dir * 38.0 + Vector3.UP * 5.0, attacker, true)
 	Effects.burst(get_parent(), hit_point, winner.color, 12.0, 0.8)
 	Effects.shockwave(get_parent(), hit_point, winner.color, 22.0)
+	Audio.play(&"boom")
 	GameEvents.camera_shake.emit(1.2, 0.6)
 	_finish()
 
@@ -115,6 +117,7 @@ func _draw() -> void:
 	fighter_b.receive_hit(damage_a, -b.direction * 25.0, fighter_a, true)
 	Effects.burst(get_parent(), point, Color(1, 1, 1), 14.0, 0.9)
 	Effects.shockwave(get_parent(), point, Color(1, 0.9, 0.7), 26.0)
+	Audio.play(&"boom")
 	GameEvents.camera_shake.emit(1.4, 0.7)
 	_finish()
 

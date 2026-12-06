@@ -46,6 +46,7 @@ func shatter() -> void:
 	if _broken:
 		return
 	_broken = true
+	Audio.play(&"rock")
 	var parent := get_parent()
 	var origin := center()
 	Effects.burst(parent, origin, Color(1, 0.8, 0.5), radius * 2.5, 0.45)

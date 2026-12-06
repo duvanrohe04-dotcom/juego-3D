@@ -20,6 +20,7 @@ func _ready() -> void:
 
 func start(player: Fighter, rival: Fighter) -> void:
 	fighters = [player, rival]
+	Audio.play_music(&"battle")
 	for fighter in fighters:
 		fighter.controls_enabled = false
 	var stage := GameSession.get_stage()
@@ -63,6 +64,7 @@ func _on_fighter_ko(fighter: Node) -> void:
 	var loser := fighter as Fighter
 	var winner: Fighter = loser.opponent
 	_player_won = winner.controller is PlayerController
+	Audio.stinger(_player_won)
 	for f in fighters:
 		f.controls_enabled = false
 	GameEvents.announce.emit("¡%s GANA!" % winner.data.display_name.to_upper(), winner.data.aura_color.lightened(0.3))

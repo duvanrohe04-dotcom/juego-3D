@@ -15,8 +15,12 @@ const COMBO_WINDOW := 0.6
 
 const KI_REGEN := 4.0
 ## Distancia máxima a la que un golpe se lanza solo hacia el rival.
-const LUNGE_RANGE := 12.0
+const LUNGE_RANGE := 14.0
 const LUNGE_SPEED := 22.0
+## Acometida de melee: al golpear, el luchador vuela hacia el rival desde cualquier
+## distancia hasta alcanzarlo (estilo combate aéreo), con un tope de tiempo si huye.
+const MELEE_RUSH_SPEED := 48.0
+const MELEE_RUSH_MAX := 0.9
 ## Si el rival ataca a esta distancia, el dash se convierte en esquiva (teletransporte).
 const DODGE_RANGE := 6.0
 const KI_CHARGE_RATE := 30.0
@@ -74,6 +78,7 @@ func setup(character: CharacterData, fighter_controller: FighterController) -> v
 	ki = data.max_ki * 0.3
 	collision_layer = 2
 	collision_mask = 1 | 2
+	add_to_group(&"fighters")  # la arena los consulta para la hierba reactiva y el viento al cargar
 
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.4 * data.body_scale
@@ -212,6 +217,7 @@ func _try_actions() -> bool:
 			_set_transformed(false)
 		elif ki >= TRANSFORM_KI_COST:
 			_enter(State.TRANSFORMING)
+			Audio.play(&"transform")
 			GameEvents.camera_shake.emit(0.25, TRANSFORM_TIME)
 			return true
 	if _pressed(&"teleport") and ki >= TELEPORT_KI_COST:
@@ -229,6 +235,7 @@ func _try_actions() -> bool:
 		return true
 	if _pressed(&"beam") and ki >= BEAM_KI_COST:
 		_enter(State.BEAM_CHARGE)
+		Audio.play(&"beam_charge")
 		return true
 	if _held(&"block"):
 		_enter(State.BLOCK)
@@ -247,27 +254,31 @@ func _state_attack(delta: float) -> void:
 	var to_opponent := opponent.get_chest_position() - get_chest_position()
 	var dist := to_opponent.length()
 
-	# Embestida durante la preparación del golpe
-	if state_time < hit_time and dist > 1.6 and dist < LUNGE_RANGE:
-		if absf(to_opponent.y) > 1.5:
+	# Acometida teledirigida: mientras no haya golpeado, vuela hacia el rival desde
+	# CUALQUIER distancia para que el puño/patada conecte (clave en un juego de vuelo).
+	if not _attack_hit_done and dist > attack_range:
+		if absf(to_opponent.y) > 1.0:
 			flying = true
-		velocity = to_opponent.normalized() * LUNGE_SPEED * speed_multiplier()
+		velocity = to_opponent.normalized() * MELEE_RUSH_SPEED * speed_multiplier()
 	else:
 		velocity = velocity.move_toward(Vector3.ZERO, 60.0 * delta)
 	if not flying:
 		velocity.y -= GRAVITY * delta
 
-	if not _attack_hit_done and state_time >= hit_time:
+	# Golpea al llegar al alcance (no antes del momento del golpe, para que cuadre
+	# con la animación); si llegó tarde por perseguir, golpea en cuanto está cerca.
+	if not _attack_hit_done and dist <= attack_range and state_time >= hit_time:
 		_attack_hit_done = true
-		if dist <= attack_range:
-			_land_melee(spec)
+		_land_melee(spec)
 
 	if state_time > hit_time and _pressed(&"light"):
 		_queued_light = true
 	if attack_kind != "heavy" and _pressed(&"heavy"):
 		_queued_heavy = true
 
-	if state_time >= duration:
+	# Termina al cumplir la duración (si ya golpeó o está en alcance) o si el rival huyó.
+	var finished := state_time >= duration and (_attack_hit_done or dist <= attack_range)
+	if finished or state_time >= MELEE_RUSH_MAX:
 		_combo_timer = COMBO_WINDOW
 		_enter(State.NORMAL)
 		if _queued_heavy:
@@ -309,6 +320,8 @@ func _state_charge(delta: float) -> void:
 	ki = minf(ki + KI_CHARGE_RATE * delta, data.max_ki)
 	if fmod(state_time, 0.25) < delta:
 		GameEvents.camera_shake.emit(0.08, 0.25)
+	if fmod(state_time, 0.5) < delta:
+		Audio.play(&"charge", -3.5)  # rugido del aura mientras carga
 	if not _held(&"charge") or ki >= data.max_ki:
 		_enter(State.NORMAL)
 
@@ -367,6 +380,7 @@ func _start_attack(kind: String) -> void:
 	_queued_light = false
 	_queued_heavy = false
 	_enter(State.ATTACK)
+	Audio.play(&"whoosh" if kind == "light" else &"whoosh_heavy")
 
 
 func _land_melee(spec: Dictionary) -> void:
@@ -378,7 +392,7 @@ func _land_melee(spec: Dictionary) -> void:
 	var knockback := direction * (30.0 if launch else 3.0)
 	if launch:
 		knockback.y += 5.0
-	opponent.receive_hit(damage, knockback, self, launch)
+	opponent.receive_hit(damage, knockback, self, launch, &"finisher" if attack_kind == "finisher" else &"")
 	ki = minf(ki + 3.0, data.max_ki)
 
 
@@ -387,6 +401,7 @@ func _fire_blast() -> void:
 	ki -= BLAST_KI_COST
 	blast_hand = 1 - blast_hand
 	blast_anim_time = 0.15
+	Audio.play(&"blast", -3.0)
 	var side := global_basis.x * (0.35 if blast_hand == 0 else -0.35)
 	var origin := get_chest_position() - global_basis.z * 0.8 + side
 	var direction := (opponent.get_chest_position() - origin).normalized()
@@ -406,6 +421,7 @@ func _fire_beam() -> void:
 	_beam.launch(self, origin, direction, data.beam_damage * power, data.ki_color, 0.45 + 0.35 * power)
 	_beam.finished.connect(_on_beam_finished)
 	_enter(State.BEAM_FIRE)
+	Audio.play(&"beam_fire")
 	GameEvents.announce.emit(data.beam_name, data.ki_color.lightened(0.3))
 	GameEvents.camera_shake.emit(0.3, 0.4)
 
@@ -436,6 +452,7 @@ func _start_dash() -> void:
 		flying = true
 	_dash_timer = 0.22
 	ki -= DASH_KI_COST
+	Audio.play(&"dash")
 	Effects.burst(get_parent(), get_chest_position(), data.aura_color, 1.6, 0.25)
 
 
@@ -451,6 +468,7 @@ func _should_dodge() -> bool:
 
 func _teleport_behind_opponent() -> void:
 	ki -= TELEPORT_KI_COST
+	Audio.play(&"teleport")
 	Effects.vanish(get_parent(), get_chest_position(), data.aura_color)
 	var behind := opponent.global_position + _flat_direction_to_opponent() * 2.6
 	behind.y = maxf(opponent.global_position.y, 0.0)
@@ -477,7 +495,8 @@ func _set_transformed(active: bool) -> void:
 
 # --- Recibir daño -------------------------------------------------------------
 
-func receive_hit(amount: float, knockback: Vector3, attacker: Fighter, launch: bool) -> void:
+## `impact_sound` reemplaza el golpe por defecto (remate del combo, impacto de ki...).
+func receive_hit(amount: float, knockback: Vector3, attacker: Fighter, launch: bool, impact_sound := &"") -> void:
 	if state == State.KO or state == State.TRANSFORMING:
 		return
 	var hit_position := get_chest_position()
@@ -487,14 +506,21 @@ func receive_hit(amount: float, knockback: Vector3, attacker: Fighter, launch: b
 		velocity += knockback * 0.15
 		ki = minf(ki + 2.0, data.max_ki)
 		Effects.sparks(get_parent(), hit_position, Color(0.7, 0.9, 1.0), 14, 7.0)
+		Audio.play(&"block")
+		model.react(true, false)
 		GameEvents.fighter_damaged.emit(self, amount * 0.2, attacker)
 		return
 
 	health = maxf(health - amount, 0.0)
+	model.react(false, launch)
+	if impact_sound != &"":
+		Audio.play(impact_sound)
+	else:
+		Audio.play(&"hit_heavy" if launch or amount >= 60.0 else &"hit_light")
 	GameEvents.fighter_damaged.emit(self, amount, attacker)
 	_cancel_beam()
 	Effects.burst(get_parent(), hit_position, Color(1.0, 0.95, 0.8), 1.4 if not launch else 2.6, 0.18)
-	Effects.sparks(get_parent(), hit_position, attacker.data.ki_color, 18 if not launch else 32, 10.0)
+	Effects.sparks(get_parent(), hit_position, attacker.data.ki_color, 10 if not launch else 18, 10.0)
 
 	if health <= 0.0:
 		_knock_out(knockback)
@@ -517,6 +543,7 @@ func _knock_out(knockback: Vector3) -> void:
 	flying = false
 	velocity = knockback * 1.3 + Vector3.UP * 6.0
 	_enter(State.KO)
+	Audio.play(&"ko")
 	GameEvents.camera_shake.emit(1.0, 0.6)
 	GameEvents.fighter_ko.emit(self)
 
@@ -531,6 +558,7 @@ func _after_move() -> void:
 
 	if state == State.KNOCKBACK and is_on_floor() and state_time > 0.1:
 		Effects.crater(get_parent(), global_position, 2.5)
+		Audio.play(&"boom", -4.0)
 		Effects.burst(get_parent(), global_position, Color(1, 0.85, 0.6), 4.0, 0.35)
 		GameEvents.camera_shake.emit(0.6, 0.3)
 		flying = false

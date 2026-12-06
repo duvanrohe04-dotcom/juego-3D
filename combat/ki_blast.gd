@@ -68,7 +68,7 @@ func _physics_process(delta: float) -> void:
 	if target != null and target.state != Fighter.State.KO:
 		var to_target := target.get_chest_position() - global_position
 		if to_target.length() < HIT_RADIUS:
-			target.receive_hit(damage, velocity.normalized() * 3.0, owner_fighter, false)
+			target.receive_hit(damage, velocity.normalized() * 3.0, owner_fighter, false, &"energy_hit")
 			_explode(0.9)
 			return
 		# Deja de perseguir si ya pasó de largo

@@ -30,6 +30,10 @@ uniform vec3 nebula_b : source_color;
 uniform float star_amount = 0.5;
 uniform float nebula_amount = 0.35;
 uniform float cloud_amount = 0.6;
+uniform float cloud_drift = 1.0;
+uniform float aurora_amount = 0.0;
+uniform vec3 aurora_color_a : source_color;
+uniform vec3 aurora_color_b : source_color;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -70,7 +74,9 @@ vec4 clouds(vec3 d, vec3 sdir, bool has_sun) {
 
 	// Cúmulos: plano proyectado; la diferencia con una muestra desplazada hacia el sol
 	// hace de autosombra (cara iluminada arriba/del lado del sol, base más oscura).
-	vec2 cp = d.xz / (max(h, 0.0) + 0.09);
+	// Deriva lenta con el tiempo: las nubes cruzan el cielo empujadas por el viento.
+	vec2 drift = vec2(TIME * 0.004, TIME * 0.0013) * cloud_drift;
+	vec2 cp = d.xz / (max(h, 0.0) + 0.09) + drift;
 	float c = fbm(vec3(cp * 0.85, 0.5));
 	float c2 = fbm(vec3(cp * 0.85 + sd2 * 0.18, 0.5));
 	float lo = 0.6 - cloud_amount * 0.2;
@@ -83,8 +89,8 @@ vec4 clouds(vec3 d, vec3 sdir, bool has_sun) {
 	col = mix(col, horizon_color * 1.05, exp(-max(h, 0.0) * 16.0) * 0.55);  // bruma lejana
 	cover *= clamp(cloud_amount * 1.4, 0.0, 1.0);
 
-	// Cirros: vetas finas y estiradas en lo alto.
-	vec2 hp = d.xz / (h + 0.3);
+	// Cirros: vetas finas y estiradas en lo alto, con deriva más rápida.
+	vec2 hp = d.xz / (h + 0.3) + drift * 2.3;
 	float w = fbm(vec3(hp.x * 0.7, hp.y * 2.6, 7.0));
 	float wisp = smoothstep(0.55, 0.78, w) * smoothstep(0.08, 0.3, h) * (1.0 - smoothstep(0.65, 0.95, h)) * cloud_amount * 0.4;
 	col = mix(col, lit + sun_color * sunward * 0.2, wisp / max(cover + wisp, 0.001));
@@ -125,6 +131,37 @@ void sky() {
 				float dist = length(p - center);
 				float star = smoothstep(0.26, 0.0, dist) * (0.4 + 0.6 * hash(cell + 2.9));
 				col += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.9, 0.7), hash(cell + 5.5)) * star * star_amount * 2.2 * up;
+			}
+			// Estrellas fugaces: una cabeza brillante con estela, cruzando en diagonal.
+			if (star_amount > 0.25 && up > 0.0) {
+				float az = atan(d.z, d.x);
+				float el = asin(clamp(d.y, -1.0, 1.0));
+				for (int m = 0; m < 2; m++) {
+					float sd = float(m) * 17.37;
+					float cyc = TIME * 0.22 + sd;
+					float k = floor(cyc);
+					float life = fract(cyc);
+					float baz = hash(vec3(k, sd, 1.0)) * 6.2831853;
+					float decl = 1.25 - life * 1.7;  // la elevación de la cabeza va cayendo
+					float daz = abs(az - baz);
+					daz = min(daz, 6.2831853 - daz);
+					float across = exp(-daz * daz * 90.0);
+					float along = el - decl;
+					float head = across * exp(-max(along, 0.0) * max(along, 0.0) * 120.0);
+					float tail = across * smoothstep(-0.32, 0.0, along) * (1.0 - smoothstep(0.0, 0.03, along));
+					float win = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.6, 1.0, life));
+					col += vec3(0.85, 0.92, 1.0) * (head * 1.6 + tail * 0.8) * win * star_amount * up;
+				}
+			}
+			// Aurora: cortinas verticales onduladas, tenues, hacia un lado del cielo.
+			if (aurora_amount > 0.0 && h > 0.02) {
+				vec2 ad = d.xz / (h + 0.25);
+				float curtain = noise(vec3(ad.x * 0.5 + TIME * 0.02, 0.0, 3.0));
+				float band = 1.0 - smoothstep(0.0, 0.6, abs(ad.y - (curtain - 0.5) * 2.2));
+				float ripple = noise(vec3(ad.x * 2.2, TIME * 0.18, 5.0));
+				float vgrad = smoothstep(0.03, 0.22, h) * (1.0 - smoothstep(0.45, 0.85, h));
+				float a = band * (0.4 + ripple * 0.9) * vgrad;
+				col += mix(aurora_color_a, aurora_color_b, ripple) * a * aurora_amount * up;
 			}
 		}
 		// Las nubes van encima de estrellas y nebulosa.
@@ -205,7 +242,11 @@ void fragment() {
 	col = mix(col, col * 0.7, (1.0 - smoothstep(ring_radius - 2.0, ring_radius + 0.5, r)) * 0.15);
 	ALBEDO = mix(col, accent, max(rune * 0.6, star * 0.35));
 	EMISSION = accent * (rune * 1.8 + star * 0.8);
-	ROUGHNESS = 0.95;
+	// Las losas de piedra pulida y las runas brillan algo más que la tierra mate;
+	// así la luz y el bloom cinematográfico leen la superficie como material real.
+	float gloss = plaza * (1.0 - grout) * 0.42 + rune * 0.3;
+	ROUGHNESS = mix(0.98, 0.6, gloss);
+	SPECULAR = mix(0.4, 0.62, gloss);
 }
 """
 
@@ -288,24 +329,46 @@ void fragment() {
 """
 
 ## Matas de hierba: del color de la base al de la punta y mecidas por el viento.
+## Interactiva: se aparta de los luchadores (push_points) y se agita más al cargar (wind_boost).
 const FLORA_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, diffuse_toon, specular_disabled;
 uniform vec3 base_color : source_color;
 uniform vec3 tip_color : source_color;
 uniform float wind = 0.22;
+uniform float wind_boost = 0.0;
+uniform vec4 push_points[3];
 varying float tip;
+varying float bent;
 
 void vertex() {
 	tip = UV.y;
 	vec3 world = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	float sway = sin(TIME * 1.6 + world.x * 0.3 + world.z * 0.23) + 0.45 * sin(TIME * 2.9 + world.z * 0.7);
-	VERTEX.xz += vec2(sway, sway * 0.5) * wind * tip * tip;
+	float gust = 1.0 + wind_boost;
+	float sway = sin(TIME * (1.6 + wind_boost) + world.x * 0.3 + world.z * 0.23) + 0.45 * sin(TIME * 2.9 + world.z * 0.7);
+	VERTEX.xz += vec2(sway, sway * 0.5) * wind * gust * tip * tip;
+	// Reacción a los luchadores: la hierba se dobla apartándose de ellos y se agacha.
+	bent = 0.0;
+	for (int i = 0; i < 3; i++) {
+		float rad = push_points[i].w;
+		if (rad <= 0.0) { continue; }
+		vec2 away = world.xz - push_points[i].xy;
+		float d = length(away);
+		if (d < rad) {
+			float f = 1.0 - d / rad;
+			f *= f;
+			VERTEX.xz += normalize(away + vec2(0.0001, 0.0)) * f * 0.9 * tip;
+			VERTEX.y -= f * 0.35 * tip;
+			bent = max(bent, f);
+		}
+	}
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {
-	ALBEDO = mix(base_color, tip_color, smoothstep(0.0, 1.0, tip));
+	vec3 col = mix(base_color, tip_color, smoothstep(0.0, 1.0, tip));
+	// La hierba pisoteada se ve algo más apagada.
+	ALBEDO = mix(col, base_color * 0.8, bent * 0.5);
 	ROUGHNESS = 1.0;
 }
 """
@@ -339,26 +402,44 @@ void fragment() {
 	float macro = texture(noise_tex, wpos.xz * 0.0035).r;
 	float n2 = texture(noise_tex, wpos.xz * 0.03 + wpos.y * 0.01).r;
 	float n3 = texture(noise_tex, wpos.xz * 0.11 + 0.5).r;
+	float n4 = texture(noise_tex, wpos.xz * 0.38 + 1.3).r;  // detalle fino (grietas, grano)
 	float slope = 1.0 - nrm.y;
 	float hgt = wpos.y;
+
+	// Base: pie de monte verde -> ladera de tierra -> roca, con variación a dos escalas.
 	vec3 ground = mix(color_b, color_a, smoothstep(0.32, 0.68, macro)) * (0.85 + n2 * 0.25);
-	float strata = sin(hgt * 0.45 + n2 * 7.0) * 0.5 + 0.5;
+	float strata = sin(hgt * 0.4 + n2 * 7.0 + macro * 4.0) * 0.5 + 0.5;
 	vec3 rock = mix(rock_low, rock_high, smoothstep(-20.0, max_height, hgt + (n2 - 0.5) * 40.0));
-	rock *= (0.82 + 0.18 * strata) * (0.8 + n3 * 0.35);
-	float rock_mask = smoothstep(0.16, 0.34, slope + (n2 - 0.5) * 0.2 + smoothstep(8.0, 50.0, hgt) * 0.22);
+	rock = mix(rock, rock * vec3(1.07, 1.0, 0.9), macro * 0.45);  // vetas cálidas y frías
+	rock *= (0.8 + 0.2 * strata) * (0.8 + n3 * 0.35);
+	float rock_mask = smoothstep(0.14, 0.32, slope + (n2 - 0.5) * 0.2 + smoothstep(6.0, 45.0, hgt) * 0.25);
 	vec3 col = mix(ground, rock, rock_mask);
-	// Nieve: en lo alto y en caras poco inclinadas; vetas que bajan por las canaletas.
-	float sl = snow_line + (macro - 0.5) * 50.0 + (n3 - 0.5) * 12.0;
-	float snow = smoothstep(sl, sl + 10.0, hgt) * smoothstep(0.62, 0.3, slope);
-	snow = max(snow, smoothstep(sl + 20.0, sl + 45.0, hgt) * smoothstep(0.85, 0.5, slope) * smoothstep(0.45, 0.6, n3));
-	col = mix(col, snow_color * (0.92 + n3 * 0.12), clamp(snow * snow_amount, 0.0, 1.0));
-	// Bruma de valle: lo lejano y lo bajo se funden con el aire.
+	// Grietas: oscurece las juntas donde el ruido fino cae (da relieve a la roca).
+	col *= 1.0 - smoothstep(0.5, 0.0, n4) * 0.22 * rock_mask;
+
+	// Nieve: en lo alto y en lo poco inclinado; vetas por las canaletas; azulada en la sombra.
+	float sl = snow_line + (macro - 0.5) * 55.0 + (n3 - 0.5) * 12.0;
+	float snow = smoothstep(sl, sl + 12.0, hgt) * smoothstep(0.6, 0.28, slope);
+	snow = max(snow, smoothstep(sl + 20.0, sl + 48.0, hgt) * smoothstep(0.85, 0.5, slope) * smoothstep(0.45, 0.6, n3));
+	snow = clamp(snow * snow_amount, 0.0, 1.0);
+	vec3 snow_col = snow_color * (0.92 + n3 * 0.12);
+	snow_col = mix(snow_col * vec3(0.82, 0.88, 1.06), snow_col, clamp(nrm.y, 0.0, 1.0));
+	col = mix(col, snow_col, snow);
+
+	// Relieve fino: perturba la normal con el gradiente del ruido, para roca con textura.
+	float hx = texture(noise_tex, (wpos.xz + vec2(2.5, 0.0)) * 0.09).r - texture(noise_tex, (wpos.xz - vec2(2.5, 0.0)) * 0.09).r;
+	float hz = texture(noise_tex, (wpos.xz + vec2(0.0, 2.5)) * 0.09).r - texture(noise_tex, (wpos.xz - vec2(0.0, 2.5)) * 0.09).r;
+	vec3 bumped = normalize(nrm + vec3(-hx, 0.0, -hz) * 2.3 * (1.0 - snow * 0.7));
+	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
+
+	// Perspectiva aérea: lo lejano y lo bajo se funden con el aire (sensación de profundidad).
 	float dist = length(wpos.xz);
-	float haze = smoothstep(160.0, 620.0, dist) * (1.0 - smoothstep(-10.0, max_height, hgt) * 0.55);
+	float haze = smoothstep(150.0, 640.0, dist) * (1.0 - smoothstep(-10.0, max_height, hgt) * 0.5);
 	haze = max(haze, (1.0 - smoothstep(-60.0, -15.0, hgt)) * 0.8);
-	col = mix(col, haze_color, haze * 0.6);
+	col = mix(col, haze_color, haze * 0.7);
+
 	ALBEDO = col;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = mix(1.0, 0.72, snow);  // la nieve brilla algo más que la roca
 	RIM = 0.15;
 	RIM_TINT = 0.8;
 }
@@ -394,12 +475,49 @@ void fragment() {
 }
 """
 
+## Bandada de aves: siluetas que orbitan la arena en lo alto y aletean. Toda la bandada
+## es una sola malla instanciada; cada ave lleva su órbita en INSTANCE_CUSTOM, así que el
+## movimiento es gratis en la GPU y no cuesta nada en lógica.
+const BIRD_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
+uniform vec3 bird_color : source_color;
+uniform vec3 sky_tint : source_color;
+
+void vertex() {
+	vec4 c = INSTANCE_CUSTOM;
+	float radius = 45.0 + c.x * 130.0;
+	float ang = c.y * 6.2831853 + TIME * (0.05 + c.w * 0.06);
+	float hgt = 28.0 + c.z * 55.0 + sin(TIME * 0.5 + c.y * 6.2831853) * 4.0;
+	vec3 center = vec3(cos(ang) * radius, hgt, sin(ang) * radius);
+	vec3 fwd = vec3(-sin(ang), 0.0, cos(ang));   // tangente a la órbita
+	vec3 side = vec3(cos(ang), 0.0, sin(ang));   // hacia afuera (envergadura)
+	float flap = sin(TIME * (7.0 + c.w * 9.0) + c.y * 25.0);
+	vec3 lp = VERTEX;
+	lp.y += abs(lp.x) * flap * 0.7;              // las alas suben y bajan
+	vec3 wpos = center + side * lp.x + fwd * lp.z + vec3(0.0, lp.y, 0.0);
+	VERTEX = wpos;
+}
+
+void fragment() {
+	// Silueta: oscura por debajo, teñida por el cielo en el borde.
+	ALBEDO = mix(bird_color, sky_tint, 0.25);
+}
+"""
+
 var data: WorldData
 var _rng := RandomNumberGenerator.new()
 var _noise_texture: NoiseTexture2D
 var _motes: CPUParticles3D
 var _ground_material: ShaderMaterial
 var _flora: MultiMesh
+var _flora_mat: ShaderMaterial
+var _wind_boost := 0.0
+var _islands: Array[Dictionary] = []
+var _birds: MultiMesh
+var _bird_count := 0
+var _ambient: CPUParticles3D
+var _flora_accum := 0.0
 var _stone_shader: Shader
 var _rock_noise: FastNoiseLite
 var _rock_mat: ShaderMaterial
@@ -423,6 +541,7 @@ func build(world: WorldData) -> void:
 	_build_sky_body(data.moon_color, data.moon_size, data.moon_direction, false, 0.0)
 	if data.floating_islands:
 		_build_floating_islands()
+	_build_sky_life()
 	_build_motes()
 
 
@@ -449,11 +568,50 @@ func set_emblem(amount: float) -> void:
 		_ground_material.set_shader_parameter("emblem_amount", amount)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var t := float(Time.get_ticks_msec()) * 0.001
 	# Las motas acompañan a la cámara, pero se mueven en el mundo.
 	var camera := get_viewport().get_camera_3d()
-	if _motes and camera:
-		_motes.global_position = camera.global_position
+	if camera:
+		if _motes:
+			_motes.global_position = camera.global_position
+		# Pétalos / brasas: siguen a la cámara en el plano, conservan su altura.
+		if _ambient:
+			_ambient.global_position.x = camera.global_position.x
+			_ambient.global_position.z = camera.global_position.z
+
+	# Islas flotantes: suben y bajan y giran despacio (vida ambiental).
+	for isle in _islands:
+		var node: Node3D = isle["node"]
+		if is_instance_valid(node):
+			node.position.y = isle["base_y"] + sin(t * 0.5 + isle["phase"]) * isle["bob"]
+			node.rotation.y += isle["spin"] * delta
+
+	# Hierba reactiva: se aparta de los luchadores y se agita al cargar energía.
+	# A ~20 Hz basta (es un efecto suave) y ahorra consultas y envíos a la GPU cada cuadro.
+	_flora_accum += delta
+	if _flora_mat and _flora_accum >= 0.05:
+		var fdelta := _flora_accum
+		_flora_accum = 0.0
+		var points: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+		var charging := false
+		var i := 0
+		for f in get_tree().get_nodes_in_group(&"fighters"):
+			if not (f is Fighter):
+				continue
+			var fighter := f as Fighter
+			var pos := fighter.global_position
+			# El radio de influencia se desvanece cuando el luchador se eleva.
+			var ground := clampf(1.0 - pos.y / 6.0, 0.0, 1.0)
+			if i < 3 and ground > 0.0:
+				points[i] = Vector4(pos.x, pos.z, 0.0, 2.6 * ground)
+				i += 1
+			if fighter.state == Fighter.State.CHARGE or fighter.state == Fighter.State.BEAM_CHARGE or fighter.state == Fighter.State.TRANSFORMING:
+				charging = true
+		var target := 1.6 if charging else 0.0
+		_wind_boost = move_toward(_wind_boost, target, fdelta * (2.5 if charging else 1.2))
+		_flora_mat.set_shader_parameter("push_points", points)
+		_flora_mat.set_shader_parameter("wind_boost", _wind_boost)
 
 
 # --- Cielo, luz y atmósfera ---------------------------------------------------------
@@ -473,6 +631,10 @@ func _build_environment() -> void:
 	sky_material.set_shader_parameter("star_amount", clampf(darkness * 1.4 - 0.35, 0.15, 1.0))
 	sky_material.set_shader_parameter("nebula_amount", clampf(darkness * 0.7, 0.2, 0.6))
 	sky_material.set_shader_parameter("cloud_amount", data.cloud_amount)
+	sky_material.set_shader_parameter("cloud_drift", 1.0 if data.animated_clouds else 0.0)
+	sky_material.set_shader_parameter("aurora_amount", 0.9 if data.aurora else 0.0)
+	sky_material.set_shader_parameter("aurora_color_a", data.accent_color.lerp(Color(0.3, 1.0, 0.6), 0.5))
+	sky_material.set_shader_parameter("aurora_color_b", data.planet_color.lerp(Color(0.5, 0.4, 1.0), 0.4))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -485,16 +647,7 @@ func _build_environment() -> void:
 	env.ambient_light_color = data.sky_horizon_color.lerp(data.sky_top_color, 0.45)
 	env.ambient_light_energy = data.ambient_energy
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
-	env.tonemap_white = 6.0
-	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_strength = 1.0
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 0.95
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	# Sin SSAO: con el sombreado toon casi no se nota y cuesta mucho en GPUs integradas.
+	# Niebla del mundo (color e intensidad propios de cada escenario).
 	env.fog_enabled = true
 	env.fog_light_color = data.fog_color
 	env.fog_density = data.fog_density
@@ -504,9 +657,9 @@ func _build_environment() -> void:
 	# En las mesetas la niebla de altura se queda bajo el mar de nubes.
 	env.fog_height = -CLIFF_DEPTH if data.cloud_sea else 1.5
 	env.fog_height_density = 0.04
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.1
-	env.adjustment_contrast = 1.1
+	# Post-proceso cinematográfico (tonemapping, bloom, color grading y AO/reflejos):
+	# lo decide el sistema de calidad global, que se adapta a la GPU y al renderizador.
+	Graphics.apply_environment(env)
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -520,10 +673,9 @@ func _build_sun() -> void:
 	sun.rotation_degrees = Vector3(data.sun_pitch, data.sun_yaw, 0)
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 0.85
-	sun.shadow_blur = 1.5
-	# Sombras solo donde se pelea: lo lejano (montañas, astros) no las necesita.
-	sun.directional_shadow_max_distance = 60.0 if Platform.is_mobile() else 90.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# Suavidad, distancia y divisiones de sombra las fija el sistema de calidad
+	# (sombras solo donde se pelea: lo lejano —montañas, astros— no las necesita).
+	Graphics.configure_sun(sun)
 	add_child(sun)
 
 	# Luz de relleno opuesta, fría y sin sombras: da volumen a la cara oscura (look anime).
@@ -753,7 +905,8 @@ func _spike_mesh(radius: float, height: float, sides: int) -> CylinderMesh:
 func _build_flora() -> void:
 	if data.flora_amount <= 0:
 		return
-	var count := data.flora_amount / 2 if Platform.is_mobile() else data.flora_amount
+	# La densidad de flora escala con la calidad gráfica (menos en Bajo, más en Ultra).
+	var count := maxi(1, int((data.flora_amount / 2 if Platform.is_mobile() else data.flora_amount) * Graphics.detail_scale()))
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = _flora_mesh()
@@ -780,6 +933,9 @@ func _build_flora() -> void:
 	mat.shader = shader
 	mat.set_shader_parameter("base_color", data.flora_base_color)
 	mat.set_shader_parameter("tip_color", data.flora_tip_color)
+	mat.set_shader_parameter("wind", data.wind_strength)
+	mat.set_shader_parameter("push_points", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
+	_flora_mat = mat
 	_flora = multimesh
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = multimesh
@@ -843,9 +999,11 @@ func _build_terrain() -> void:
 		var rise := smoothstep(TERRAIN_START, TERRAIN_START + 50.0, r)
 		var env := smoothstep(TERRAIN_START + 25.0, TERRAIN_START + 200.0, r)
 		var ridge := clampf(ridges.get_noise_2d(x, z) * 0.5 + 0.5, 0.0, 1.0)
+		var ridge2 := clampf(ridges.get_noise_2d(x * 2.6 + 50.0, z * 2.6 - 50.0) * 0.5 + 0.5, 0.0, 1.0)
 		var m := lerpf(0.3, 1.0, smoothstep(-0.35, 0.45, mask.get_noise_2d(x, z)))
 		var h := hills.get_noise_2d(x, z) * 5.0 * rise + rise * 3.0 - 0.8
-		h += pow(ridge, 2.2) * peak * env * m + env * 10.0
+		h += pow(ridge, 2.4) * peak * env * m + env * 10.0
+		h += pow(ridge2, 3.0) * peak * 0.16 * env * m  # crestas secundarias, más escarpadas
 		# Al fondo la cresta no baja del todo: tapa el borde de la malla.
 		h += smoothstep(TERRAIN_END - 140.0, TERRAIN_END, r) * 0.35 * peak
 		if plateau:
@@ -1048,6 +1206,14 @@ func _build_floating_islands() -> void:
 		island.position = Vector3(cos(angle) * dist, _rng.randf_range(25.0, 70.0), sin(angle) * dist)
 		island.rotation.y = _rng.randf() * TAU
 		add_child(island)
+		# Para que floten y giren despacio (vida ambiental).
+		_islands.append({
+			"node": island,
+			"base_y": island.position.y,
+			"phase": _rng.randf() * TAU,
+			"bob": _rng.randf_range(0.8, 2.2),
+			"spin": _rng.randf_range(-0.08, 0.08),
+		})
 
 		var base := CylinderMesh.new()
 		base.top_radius = radius
@@ -1082,6 +1248,123 @@ func _island_part(island: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> Me
 
 # --- Ambiente vivo --------------------------------------------------------------------
 
+## Vida en el cielo según el mundo: una bandada de aves, pétalos que caen o brasas que ascienden.
+func _build_sky_life() -> void:
+	match data.sky_life:
+		1:
+			_build_birds()
+		2:
+			_build_drift_particles(true)   # pétalos
+		3:
+			_build_drift_particles(false)  # brasas
+
+
+## Bandada de aves (una sola malla instanciada, animada por completo en la GPU).
+func _build_birds() -> void:
+	_bird_count = int((26 if Platform.is_mobile() else 48) * Graphics.detail_scale())
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	multimesh.mesh = _bird_mesh()
+	multimesh.instance_count = _bird_count
+	for i in _bird_count:
+		multimesh.set_instance_transform(i, Transform3D.IDENTITY)
+		# x: radio de la órbita · y: fase angular · z: altura · w: velocidad/aleteo
+		multimesh.set_instance_custom_data(i, Color(_rng.randf(), _rng.randf(), _rng.randf(), _rng.randf()))
+	var mat := ShaderMaterial.new()
+	var shader := Shader.new()
+	shader.code = BIRD_SHADER
+	mat.shader = shader
+	mat.set_shader_parameter("bird_color", data.sky_top_color.darkened(0.6))
+	mat.set_shader_parameter("sky_tint", data.sky_horizon_color)
+	_birds = multimesh
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = multimesh
+	instance.material_override = mat
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Caja grande para que el frustum culling no las recorte al orbitar.
+	instance.custom_aabb = AABB(Vector3(-320, -10, -320), Vector3(640, 160, 640))
+	add_child(instance)
+
+
+## Un ave: dos triángulos (alas) que se abren desde el cuerpo; x = envergadura.
+func _bird_mesh() -> ArrayMesh:
+	var w := 0.9
+	var verts := PackedVector3Array([
+		Vector3(0, 0, 0.18), Vector3(-w, 0, -0.25), Vector3(0, 0, -0.1),
+		Vector3(0, 0, 0.18), Vector3(0, 0, -0.1), Vector3(w, 0, -0.25),
+	])
+	var normals := PackedVector3Array()
+	for n in 6:
+		normals.append(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## Partículas que derivan por el aire: pétalos (caen girando) o brasas (ascienden brillando).
+func _build_drift_particles(petals: bool) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = UIStyle.glow_texture(true)
+	mat.disable_receive_shadows = true
+	if not petals:
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * (0.3 if petals else 0.18)
+	quad.material = mat
+
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 0.8, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)])
+	var tint := Gradient.new()
+	if petals:
+		tint.colors = PackedColorArray([data.flora_tip_color.lightened(0.3), data.accent_color.lightened(0.2)])
+	else:
+		tint.colors = PackedColorArray([data.accent_color.lightened(0.3), data.sun_color])
+
+	var p := CPUParticles3D.new()
+	p.amount = maxi(6, int((60 if not Platform.is_mobile() else 30) * Graphics.detail_scale()))
+	p.lifetime = 9.0 if petals else 5.0
+	p.preprocess = p.lifetime
+	p.mesh = quad
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(28, 1, 28)
+	p.color_ramp = fade
+	p.color_initial_ramp = tint
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.5
+	if petals:
+		p.position.y = 22.0
+		p.direction = Vector3(0.4, -1, 0.1)
+		p.spread = 25.0
+		p.gravity = Vector3(1.2, -2.2, 0.5)   # caen de lado, mecidos por el aire
+		p.initial_velocity_min = 1.0
+		p.initial_velocity_max = 2.5
+		p.angular_velocity_min = -120.0
+		p.angular_velocity_max = 120.0
+		p.angle_min = -180.0
+		p.angle_max = 180.0
+	else:
+		p.position.y = 1.0
+		p.direction = Vector3.UP
+		p.spread = 30.0
+		p.gravity = Vector3(0.3, 2.0, 0.0)    # brasas que suben con la corriente caliente
+		p.initial_velocity_min = 1.5
+		p.initial_velocity_max = 4.0
+	_ambient = p
+	add_child(p)
+
+
 ## Motas de energía que flotan alrededor de la cámara (polvo de estrellas 3D).
 func _build_motes() -> void:
 	var mat := StandardMaterial3D.new()
@@ -1104,7 +1387,7 @@ func _build_motes() -> void:
 	tints.colors = PackedColorArray([data.accent_color.lightened(0.2), data.sun_color])
 
 	_motes = CPUParticles3D.new()
-	_motes.amount = 70 if not Platform.is_mobile() else 35
+	_motes.amount = maxi(8, int((70 if not Platform.is_mobile() else 35) * Graphics.detail_scale()))
 	_motes.lifetime = 7.0
 	_motes.preprocess = 7.0
 	_motes.mesh = quad

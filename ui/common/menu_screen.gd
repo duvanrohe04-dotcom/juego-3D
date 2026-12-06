@@ -35,6 +35,7 @@ var _time := 0.0
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
+	Audio.play_music(&"menu")
 	if requires_login and not PlayerProfiles.is_signed_in() and not PlayerProfiles.try_auto_sign_in():
 		go.call_deferred(LOGIN_SCENE)
 		return
@@ -179,7 +180,7 @@ func _logo() -> Control:
 	text.add_child(title)
 	var line := UIStyle.fade_line(UIStyle.GOLD, 3)
 	text.add_child(line)
-	var tagline := UIStyle.label("PELEAS DE AURA Y KI", 17, UIStyle.CYAN)
+	var tagline := UIStyle.label("PELEAS DE HONOR Y KI", 17, UIStyle.CYAN)
 	tagline.add_theme_font_override("font", _spaced_font())
 	text.add_child(tagline)
 	return row

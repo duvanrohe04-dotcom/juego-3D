@@ -35,8 +35,18 @@ func _build_screen() -> void:
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(center)
 
+	var eyebrow := UIStyle.label("CREA TU LEYENDA", 16, UIStyle.CYAN)
+	eyebrow.add_theme_font_override("font", _spaced_font())
+	center.add_child(eyebrow)
 	var welcome := UIStyle.label("BIENVENIDO, GUERRERO", 40, UIStyle.TEXT)
+	welcome.add_theme_font_override("font", UIStyle.font("title"))
 	center.add_child(welcome)
+	var underline := UIStyle.fade_line(UIStyle.GOLD, 3)
+	underline.custom_minimum_size.x = 340
+	center.add_child(underline)
+	var gap0 := Control.new()
+	gap0.custom_minimum_size.y = 6
+	center.add_child(gap0)
 	center.add_child(UIStyle.label("Tu leyenda empieza con una cuenta. Sube de rango, supera los 8 niveles\ny derrota al Emperador del Vacío.", 18, UIStyle.MUTED))
 	center.add_child(UIStyle.spacer(false, false))
 	var parts := card("", UIStyle.GOLD, CARD_WIDTH)
@@ -63,6 +73,25 @@ func _build_screen() -> void:
 	gap.custom_minimum_size.y = 14
 	center.add_child(gap)
 	center.add_child(_steps())
+
+	var gap2 := Control.new()
+	gap2.custom_minimum_size.y = 12
+	center.add_child(gap2)
+	center.add_child(_reassurance())
+
+
+## Línea de confianza al pie: cuenta local, sin servidor, contraseña a salvo.
+func _reassurance() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var lock := UIStyle.icon("lock", UIStyle.MUTED, 16)
+	lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(lock)
+	var text := UIStyle.label("Cuenta local en este equipo · tu contraseña nunca se guarda en texto plano", 15, UIStyle.MUTED)
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(text)
+	return row
 
 
 ## Cómo empezar, en tres pasos numerados bajo la tarjeta.
@@ -123,6 +152,34 @@ func _tab(text: String) -> Button:
 	return b
 
 
+## Enlace sutil bajo el botón para saltar a la otra pestaña ("¿Primera vez? Crear cuenta").
+func _switch_hint(question: String, action: String, callback: Callable) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var q := UIStyle.label(question, 17, UIStyle.MUTED)
+	q.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(q)
+	var link := Button.new()
+	link.flat = true
+	link.text = action
+	link.focus_mode = Control.FOCUS_NONE
+	link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	link.add_theme_font_override("font", UIStyle.font("strong"))
+	link.add_theme_font_size_override("font_size", 18)
+	for state in ["font_color", "font_focus_color"]:
+		link.add_theme_color_override(state, UIStyle.GOLD)
+	for state in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		link.add_theme_color_override(state, UIStyle.GOLD.lightened(0.35))
+	link.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	link.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	link.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	link.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	link.pressed.connect(callback)
+	row.add_child(link)
+	return row
+
+
 func _reset_content(login_tab: bool) -> void:
 	_tab_login.set_pressed_no_signal(login_tab)
 	_tab_register.set_pressed_no_signal(not login_tab)
@@ -171,6 +228,7 @@ func _show_login() -> void:
 
 	var enter := UIStyle.button("ENTRAR", UIStyle.GOLD, true, "play")
 	_content.add_child(enter)
+	_content.add_child(_switch_hint("¿Primera vez por aquí?", "Crear cuenta", _show_register))
 
 	var submit := func() -> void:
 		var error := PlayerProfiles.sign_in(user.text, password.text, remember.button_pressed)
@@ -203,6 +261,7 @@ func _show_register() -> void:
 
 	var create := UIStyle.button("CREAR CUENTA", UIStyle.GOLD, true, "star")
 	_content.add_child(create)
+	_content.add_child(_switch_hint("¿Ya tienes cuenta?", "Iniciar sesión", _show_login))
 
 	var submit := func() -> void:
 		var error := PlayerProfiles.register(user.text, password.text, confirm.text)

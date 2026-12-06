@@ -40,8 +40,16 @@ extends Resource
 @export var flora_amount := 0
 @export var flora_base_color := Color(0.1, 0.3, 0.32)
 @export var flora_tip_color := Color(0.45, 0.85, 0.8)
+## Fuerza del viento base sobre la hierba (sube sola cuando un luchador carga energía).
+@export_range(0.0, 1.0) var wind_strength := 0.22
 ## Cuántas nubes hay cerca del horizonte (0 = cielo despejado).
 @export_range(0.0, 1.0) var cloud_amount := 0.6
+## Las nubes derivan y se deforman con el tiempo (cielo vivo).
+@export var animated_clouds := true
+## Aurora boreal ondulante en lo alto del cielo (mejor en cielos oscuros).
+@export var aurora := false
+## Vida en el cielo: bandada de aves, pétalos al viento o brasas que ascienden.
+@export_enum("Ninguna", "Aves", "Pétalos", "Brasas") var sky_life := 0
 
 @export_group("Astros")
 @export var planet_color := Color(0.85, 0.7, 0.95)
