@@ -55,6 +55,7 @@ func _process(delta: float) -> void:
 	if _camera == null:
 		return
 	_time += delta
+	_model.look_target = _cursor_offset()
 	_model.animate_preview(delta)
 	_model_root.position.y = MODEL_HOVER + sin(_time * 1.6) * 0.12
 	_model_root.rotation.y = sin(_time * 0.45) * 0.35
@@ -68,6 +69,39 @@ func _process(delta: float) -> void:
 
 func go(scene_path: String) -> void:
 	Transition.go(scene_path)
+
+
+# --- Interacción con el luchador ------------------------------------------------------
+
+## Dónde está el cursor respecto a la cabeza del luchador (-1..1): el luchador lo sigue
+## con la mirada. Sin ratón (móvil) mira al frente.
+func _cursor_offset() -> Vector2:
+	if _model == null or Platform.is_mobile():
+		return Vector2.ZERO
+	var head := _camera.unproject_position(_model.global_position + Vector3.UP * 1.65 * _model.data.body_scale)
+	var view := get_viewport().get_visible_rect().size
+	var d := get_viewport().get_mouse_position() - head
+	return Vector2(d.x / (view.x * 0.45), -d.y / (view.y * 0.45))
+
+
+## Clic (o toque) sobre el luchador: hace su pose de poder con un estallido de aura.
+func _input(event: InputEvent) -> void:
+	var button := event as InputEventMouseButton
+	if button == null or not button.pressed or button.button_index != MOUSE_BUTTON_LEFT or _model == null or _camera == null:
+		return
+	var hovered := get_viewport().gui_get_hovered_control()
+	if hovered is BaseButton or hovered is LineEdit or hovered is PanelContainer or hovered is ScrollContainer:
+		return  # el clic es para la interfaz
+	var body_scale: float = _model.data.body_scale
+	var feet := _camera.unproject_position(_model.global_position)
+	var top := _camera.unproject_position(_model.global_position + Vector3.UP * 1.95 * body_scale)
+	var half_width := absf(feet.y - top.y) * 0.32
+	var p := button.position
+	if p.y < top.y or p.y > feet.y or absf(p.x - (feet.x + top.x) * 0.5) > half_width:
+		return
+	if _model.preview_react():
+		Audio.play(&"charge")
+		GameEvents.camera_shake.emit(0.15, 0.25)
 
 
 # --- Fondo 3D ---------------------------------------------------------------------

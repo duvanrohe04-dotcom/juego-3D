@@ -17,6 +17,7 @@ const THIGH := 0.46
 const SHIN := 0.4
 const FOOT_H := 0.07
 const SALUTE_TIME := 2.3
+const HEAD_SCALE := 0.88
 const OUTLINE_WIDTH := 0.014
 const OUTLINE_COLOR := Color(0.03, 0.02, 0.05)
 ## Articulaciones que siguen la pose (cada una con su muelle).
@@ -75,6 +76,12 @@ static var _winding := 0.0
 var data: CharacterData
 ## Pose forzada para la galería de poses ("victory", "salute"). Vacío = según el combate.
 var showcase := ""
+## Menús: hacia dónde mira (x: -1 izquierda .. 1 derecha, y: -1 abajo .. 1 arriba).
+var look_target := Vector2.ZERO
+var _look := Vector2.ZERO
+## Menús: segundos que le quedan a la reacción al hacerle clic (pose de poder).
+var _cheer := 0.0
+var _cheer_count := 0
 
 var _skeleton: Skeleton3D
 var _mesh: MeshInstance3D
@@ -154,6 +161,8 @@ func build(character: CharacterData) -> void:
 	_skeleton.reset_bone_poses()
 	for s in ["l", "r"]:
 		_skeleton.set_bone_pose_scale(_bone["palm_" + s], Vector3.ONE * 0.001)
+	# Cabeza algo más pequeña respecto al cuerpo: proporciones más humanas (≈1:7).
+	_skeleton.set_bone_pose_scale(_bone["head"], Vector3.ONE * HEAD_SCALE)
 	if _recording:
 		_mesh_cache[key] = _commit_mesh()
 	_geo.clear()
@@ -209,13 +218,19 @@ func _build_legs() -> void:
 	for side in [-1, 1]:
 		var s := "l" if side < 0 else "r"
 		_add_bone("hip_" + s, "hips", Vector3(0.14 * b * side, -0.05, 0))
-		_part("hip_" + s, _capsule(0.125, 0.52), Surf.BODY, under, Vector3(0, -0.23, 0), Vector3.ZERO, Vector3(b, 1, b))
+		_part("hip_" + s, _capsule(0.12, 0.52), Surf.BODY, under, Vector3(0, -0.23, 0), Vector3.ZERO, Vector3(b, 1, b))
+		# Cuádriceps: el muslo se ensancha arriba y al frente
+		_part("hip_" + s, _sphere(0.1), Surf.BODY, under, Vector3(0.01 * side, -0.17, -0.035), Vector3.ZERO, Vector3(b, 1.7, 0.95 * b))
 		_add_bone("knee_" + s, "hip_" + s, Vector3(0, -THIGH, 0))
-		_part("knee_" + s, _sphere(0.1), Surf.BODY, under, Vector3.ZERO, Vector3.ZERO, Vector3(b, 1, b))
-		_part("knee_" + s, _capsule(0.098, 0.38), Surf.BODY, under, Vector3(0, -0.15, 0), Vector3.ZERO, Vector3(b, 1, b))
+		_part("knee_" + s, _sphere(0.095), Surf.BODY, under, Vector3.ZERO, Vector3.ZERO, Vector3(b, 1, b))
+		_part("knee_" + s, _capsule(0.09, 0.38), Surf.BODY, under, Vector3(0, -0.15, 0), Vector3.ZERO, Vector3(b, 1, b))
+		# Gemelo: la pantorrilla tiene volumen detrás
+		_part("knee_" + s, _sphere(0.078), Surf.BODY, under, Vector3(0, -0.1, 0.035), Vector3.ZERO, Vector3(b, 1.5, b))
 		# Bota: caña, franja de color y rodillera si lleva armadura
 		_part("knee_" + s, _cylinder(0.112, 0.24, 0.105), Surf.METAL, accent, Vector3(0, -0.3, 0), Vector3.ZERO, Vector3(b, 1, b))
 		_part("knee_" + s, _torus(0.1, 0.13), Surf.BODY, outfit, Vector3(0, -0.19, 0), Vector3.ZERO, Vector3(b, 1, b))
+		# Franja de energía en la bota (brilla con el ki del luchador)
+		_part("knee_" + s, _torus(0.108, 0.118), Surf.GLOW, Color.WHITE, Vector3(0, -0.34, 0), Vector3.ZERO, Vector3(b, 1.4, b))
 		if data.armored:
 			_part("knee_" + s, _sphere(0.085), Surf.METAL, accent.lightened(0.08), Vector3(0, 0.01, -0.08 * b), Vector3.ZERO, Vector3(1.1 * b, 1.25, 0.6))
 		_add_bone("ankle_" + s, "knee_" + s, Vector3(0, -SHIN, 0))
@@ -234,8 +249,11 @@ func _build_torso() -> void:
 	_part("chest", _capsule(0.2, 0.42), Surf.BODY, under, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3(b, 1.0, 0.8 * b))
 	_part("chest", _cylinder(0.31, 0.46, 0.21), Surf.BODY, outfit, Vector3(0, 0.36, 0), Vector3.ZERO, Vector3(b, 1.0, 0.68 * b))
 	_part("chest", _sphere(0.3), Surf.BODY, outfit, Vector3(0, 0.55, 0), Vector3.ZERO, Vector3(1.05 * b, 0.42, 0.7 * b))
-	# Cuello: cilindro que se ensancha hacia los hombros (trapecio) para una silueta humana
-	_part("chest", _cylinder(0.085, 0.28, 0.12), Surf.BODY, skin, Vector3(0, 0.62, 0))
+	# Cuello: cilindro que se ensancha hacia los hombros, con nuez y trapecios
+	_part("chest", _cylinder(0.078, 0.3, 0.12), Surf.BODY, skin, Vector3(0, 0.63, 0))
+	_part("chest", _sphere(0.022), Surf.BODY, skin, Vector3(0, 0.66, -0.068), Vector3.ZERO, Vector3(0.8, 1.2, 0.8))
+	for side in [-1, 1]:
+		_part("chest", _capsule(0.065, 0.26), Surf.BODY, outfit, Vector3(0.13 * b * side, 0.58, 0.02), Vector3(0, 0, 1.15 * side), Vector3(1.0, 1.0, 0.9 * b))
 	if data.armored:
 		# Peto curvo con gema, placas del abdomen y gorjal
 		_part("chest", _sphere(0.3), Surf.METAL, accent, Vector3(0, 0.4, -0.1 * b), Vector3.ZERO, Vector3(0.95 * b, 0.72, 0.55 * b))
@@ -243,11 +261,16 @@ func _build_torso() -> void:
 		_part("chest", _sphere(0.045), Surf.GLOW, Color.WHITE, Vector3(0, 0.44, -0.27 * b), Vector3.ZERO, Vector3(1, 1, 0.4))
 		_part("chest", _torus(0.085, 0.14), Surf.METAL, accent.darkened(0.08), Vector3(0, 0.61, 0), Vector3.ZERO, Vector3(b, 1.3, b))
 	else:
-		# Camiseta en V bajo el abrigo abierto, con solapas
+		# Camiseta en V bajo el abrigo abierto: pectorales marcados, solapas con
+		# costura de energía y emblema de ki en el pecho
 		_part("chest", _box(Vector3(0.2 * b, 0.38, 0.04)), Surf.BODY, under.lightened(0.06), Vector3(0, 0.36, -0.195 * b), Vector3(0.12, 0, 0))
 		for side in [-1, 1]:
+			_part("chest", _sphere(0.1), Surf.BODY, under.lightened(0.08), Vector3(0.075 * b * side, 0.43, -0.17 * b), Vector3.ZERO, Vector3(1.05 * b, 0.68, 0.5))
 			_part("chest", _box(Vector3(0.05, 0.34, 0.03)), Surf.BODY, outfit.lightened(0.2),
 				Vector3(0.085 * b * side, 0.38, -0.205 * b), Vector3(0.12, 0, -0.32 * side))
+			_part("chest", _box(Vector3(0.012, 0.34, 0.012)), Surf.GLOW, Color.WHITE,
+				Vector3(0.112 * b * side, 0.38, -0.222 * b), Vector3(0.12, 0, -0.32 * side))
+		_part("chest", _box(Vector3(0.045, 0.045, 0.02)), Surf.GLOW, Color.WHITE, Vector3(0, 0.27, -0.222 * b), Vector3(0.12, 0, PI * 0.25))
 		if data.cloth != 1:
 			_part("chest", _torus(0.1, 0.16), Surf.BODY, outfit, Vector3(0, 0.54, 0), Vector3(0.15, 0, 0), Vector3(1.0, 1.5, 0.9))
 
@@ -255,36 +278,55 @@ func _build_torso() -> void:
 func _build_head() -> void:
 	var skin := data.skin_color
 	_add_bone("head", "chest", Vector3(0, 0.73, 0))
-	_part("head", _sphere(0.205), Surf.BODY, skin, Vector3(0, 0.18, 0), Vector3.ZERO, Vector3(0.92, 1.02, 0.95))
-	# Mandíbula redondeada (más humana), orejas y nariz con puente
-	_part("head", _sphere(0.142), Surf.BODY, skin, Vector3(0, 0.082, -0.03), Vector3.ZERO, Vector3(0.98, 0.92, 0.98))
-	# Mentón: un pequeño volumen al frente para dar forma al rostro sin apuntarlo
-	_part("head", _sphere(0.062), Surf.BODY, skin, Vector3(0, 0.01, -0.055), Vector3.ZERO, Vector3(1.15, 0.95, 0.95))
+	var shade := skin.darkened(0.12)
+	var blush := skin.lerp(Color(0.85, 0.42, 0.38), 0.22)
+	var lip := skin.lerp(Color(0.62, 0.26, 0.26), 0.45)
+	# Cráneo ovalado (más alto que ancho) y nuca
+	_part("head", _sphere(0.2), Surf.BODY, skin, Vector3(0, 0.185, 0.005), Vector3.ZERO, Vector3(0.9, 1.06, 0.98))
+	# Mandíbula: ancha atrás (ángulos marcados) y que se estrecha hacia el mentón
+	_part("head", _sphere(0.14), Surf.BODY, skin, Vector3(0, 0.085, -0.035), Vector3.ZERO, Vector3(0.94, 0.9, 0.98))
 	for side in [-1, 1]:
-		_part("head", _sphere(0.05), Surf.BODY, skin, Vector3(0.186 * side, 0.145, 0.005), Vector3.ZERO, Vector3(0.5, 1.05, 0.85))
-	# Nariz: puente fino que baja hasta la punta
-	_part("head", _capsule(0.013, 0.055), Surf.BODY, skin, Vector3(0, 0.145, -0.183), Vector3(-0.35, 0, 0), Vector3(0.8, 1.0, 0.75))
-	_part("head", _sphere(0.022), Surf.BODY, skin.darkened(0.03), Vector3(0, 0.12, -0.202), Vector3.ZERO, Vector3(0.95, 0.8, 0.9))
+		_part("head", _sphere(0.07), Surf.BODY, skin, Vector3(0.095 * side, 0.06, 0.02), Vector3.ZERO, Vector3(0.9, 1.0, 1.1))
+	_part("head", _sphere(0.058), Surf.BODY, skin, Vector3(0, 0.005, -0.075), Vector3.ZERO, Vector3(1.05, 0.9, 0.9))
+	# Pómulos (con un leve rubor) y arco de las cejas: dan relieve al rostro
+	for side in [-1, 1]:
+		_part("head", _sphere(0.05), Surf.FACE, blush, Vector3(0.088 * side, 0.125, -0.142), Vector3.ZERO, Vector3(1.05, 0.7, 0.8))
+	_part("head", _capsule(0.03, 0.2), Surf.FACE, skin, Vector3(0, 0.218, -0.158), Vector3(0, 0, PI * 0.5), Vector3(1.0, 1.0, 0.75))
+	# Orejas con pabellón interior
+	for side in [-1, 1]:
+		_part("head", _sphere(0.05), Surf.BODY, skin, Vector3(0.178 * side, 0.15, 0.01), Vector3(0, 0, 0.12 * side), Vector3(0.45, 1.1, 0.8))
+		_part("head", _sphere(0.028), Surf.FACE, shade, Vector3(0.19 * side, 0.15, 0.0), Vector3.ZERO, Vector3(0.35, 1.0, 0.7))
+	# Nariz: puente, punta y aletas
+	_part("head", _capsule(0.014, 0.07), Surf.FACE, skin, Vector3(0, 0.15, -0.18), Vector3(-0.32, 0, 0), Vector3(0.85, 1.0, 0.8))
+	_part("head", _sphere(0.02), Surf.FACE, skin, Vector3(0, 0.116, -0.2), Vector3.ZERO, Vector3(1.0, 0.85, 0.95))
+	for side in [-1, 1]:
+		_part("head", _sphere(0.014), Surf.FACE, shade, Vector3(0.018 * side, 0.11, -0.19), Vector3.ZERO, Vector3(1.0, 0.8, 0.9))
+	# Labios (la boca oscura se abre entre ellos al gritar)
+	_part("head", _capsule(0.011, 0.07), Surf.FACE, lip, Vector3(0, 0.07, -0.177), Vector3(0, 0, PI * 0.5), Vector3(1.0, 1.0, 0.8))
+	_part("head", _capsule(0.013, 0.06), Surf.FACE, lip.lightened(0.05), Vector3(0, 0.044, -0.172), Vector3(0, 0, PI * 0.5), Vector3(1.0, 1.0, 0.8))
 
-	# Ojos: un solo hueso para parpadear (se aplasta en vertical)
+	# Ojos almendrados con párpado superior: un solo hueso para parpadear (se aplasta)
 	var dark := Color(0.07, 0.05, 0.08)
-	var white := Color(0.97, 0.97, 1.0)
-	_add_bone("eyes", "head", Vector3(0, 0.17, -0.18))
+	var white := Color(0.96, 0.95, 0.94)
+	_add_bone("eyes", "head", Vector3(0, 0.168, -0.172))
 	for side in [-1, 1]:
-		var e := Vector3(0.076 * side, 0, 0)
-		_part("eyes", _sphere(0.05), Surf.FACE, white, e, Vector3.ZERO, Vector3(1.0, 1.3, 0.4))
-		_part("eyes", _sphere(0.031), Surf.IRIS, Color.WHITE, e + Vector3(-0.006 * side, -0.004, -0.015), Vector3.ZERO, Vector3(1.0, 1.3, 0.45))
-		_part("eyes", _sphere(0.017), Surf.FACE, dark, e + Vector3(-0.006 * side, -0.006, -0.026), Vector3.ZERO, Vector3(1.0, 1.3, 0.4))
-		_part("eyes", _sphere(0.009), Surf.FACE, white, e + Vector3(0.008 * side, 0.014, -0.032))
-		# Línea de pestañas: al parpadear queda como el ojo cerrado
-		_part("eyes", _box(Vector3(0.11, 0.016, 0.02)), Surf.FACE, dark, e + Vector3(0.004 * side, 0.06, -0.012), Vector3(0, 0, -0.18 * side))
+		var e := Vector3(0.07 * side, 0, 0)
+		_part("eyes", _sphere(0.042), Surf.FACE, white, e, Vector3(0, 0, 0.08 * side), Vector3(1.15, 0.82, 0.42))
+		_part("eyes", _sphere(0.025), Surf.IRIS, Color.WHITE, e + Vector3(-0.004 * side, -0.002, -0.013), Vector3.ZERO, Vector3(1.0, 1.0, 0.45))
+		_part("eyes", _sphere(0.012), Surf.FACE, dark, e + Vector3(-0.004 * side, -0.002, -0.022), Vector3.ZERO, Vector3(1.0, 1.0, 0.4))
+		_part("eyes", _sphere(0.006), Surf.FACE, white, e + Vector3(0.006 * side, 0.01, -0.026))
+		# Párpado superior (piel) y línea de pestañas: al parpadear queda el ojo cerrado
+		_part("eyes", _sphere(0.046), Surf.BODY, skin.darkened(0.04), e + Vector3(0, 0.02, 0.004), Vector3(0, 0, 0.08 * side), Vector3(1.12, 0.45, 0.5))
+		_part("eyes", _box(Vector3(0.095, 0.012, 0.016)), Surf.FACE, dark, e + Vector3(0.002 * side, 0.03, -0.017), Vector3(0, 0, -0.12 * side))
 	# Cejas (cambian con el gesto) y boca (se abre al gritar)
 	for side in [-1, 1]:
 		var s := "l" if side < 0 else "r"
-		_add_bone("brow_" + s, "head", Vector3(0.078 * side, 0.235, -0.188))
-		_part("brow_" + s, _box(Vector3(0.09, 0.019, 0.022)), Surf.FACE, data.hair_color.darkened(0.3), Vector3.ZERO, Vector3(0, 0, -0.3 * side))
-	_add_bone("mouth", "head", Vector3(0, 0.058, -0.172))
-	_part("mouth", _sphere(0.034), Surf.FACE, Color(0.36, 0.06, 0.08), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.7, 0.35))
+		_add_bone("brow_" + s, "head", Vector3(0.072 * side, 0.226, -0.183))
+		_part("brow_" + s, _box(Vector3(0.085, 0.017, 0.02)), Surf.FACE, data.hair_color.darkened(0.35), Vector3.ZERO, Vector3(0, 0, -0.22 * side))
+	_add_bone("mouth", "head", Vector3(0, 0.057, -0.168))
+	_part("mouth", _sphere(0.032), Surf.FACE, Color(0.3, 0.05, 0.07), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.7, 0.35))
+	# Dientes: se ven al abrir la boca
+	_part("mouth", _box(Vector3(0.04, 0.008, 0.01)), Surf.FACE, Color(0.95, 0.93, 0.88), Vector3(0, 0.012, -0.01))
 
 	var root := Vector3(0, 0.21, 0)
 	match data.hair_style:
@@ -305,7 +347,11 @@ func _build_arms() -> void:
 		var shoulder := "shoulder_" + s
 		_add_bone(shoulder, "chest", Vector3(0.355 * b * side, 0.485, 0))
 		_part(shoulder, _sphere(0.11), Surf.BODY, outfit, Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(1.0 * b, 0.8, 1.0 * b))
-		_part(shoulder, _capsule(0.08, 0.38), Surf.BODY, outfit if data.armored else skin, Vector3(0, -0.17, 0), Vector3.ZERO, Vector3(b, 1, b))
+		var arm_color := outfit if data.armored else skin
+		_part(shoulder, _capsule(0.075, 0.38), Surf.BODY, arm_color, Vector3(0, -0.17, 0), Vector3.ZERO, Vector3(b, 1, b))
+		# Bíceps al frente y tríceps detrás: el brazo deja de ser un tubo
+		_part(shoulder, _sphere(0.068), Surf.BODY, arm_color, Vector3(0, -0.16, -0.03), Vector3.ZERO, Vector3(b, 1.55, b))
+		_part(shoulder, _sphere(0.06), Surf.BODY, arm_color, Vector3(0, -0.13, 0.03), Vector3.ZERO, Vector3(b, 1.6, b))
 		if data.armored:
 			# Hombrera de dos capas
 			_part(shoulder, _sphere(0.17), Surf.METAL, accent, Vector3(0.05 * side, 0.03, 0), Vector3(0, 0, -0.3 * side), Vector3(1.15 * b, 0.65, 1.1 * b))
@@ -317,7 +363,8 @@ func _build_arms() -> void:
 		_add_bone(elbow, shoulder, Vector3(0, -0.34, 0))
 		_part(elbow, _sphere(0.07), Surf.BODY, outfit if data.armored else skin, Vector3.ZERO, Vector3.ZERO, Vector3(b, 1, b))
 		# Antebrazo más fino y que se estrecha hacia la muñeca
-		_part(elbow, _capsule(0.062, 0.33), Surf.BODY, outfit if data.armored else skin, Vector3(0, -0.14, 0), Vector3.ZERO, Vector3(b, 1, 0.95 * b))
+		_part(elbow, _capsule(0.056, 0.33), Surf.BODY, arm_color, Vector3(0, -0.14, 0), Vector3.ZERO, Vector3(b, 1, 0.95 * b))
+		_part(elbow, _sphere(0.064), Surf.BODY, arm_color, Vector3(0, -0.07, -0.008), Vector3.ZERO, Vector3(b, 1.45, b))
 		if data.armored:
 			_part(elbow, _cylinder(0.08, 0.2, 0.072), Surf.METAL, accent, Vector3(0, -0.2, 0), Vector3.ZERO, Vector3(b, 1, b))
 		else:
@@ -331,17 +378,23 @@ func _build_arms() -> void:
 		_add_bone("palm_" + s, hand, Vector3.ZERO)
 		var fist := "fist_" + s
 		_part(fist, _sphere(0.068), Surf.BODY, glove, Vector3(0, -0.062, -0.005), Vector3.ZERO, Vector3(0.9 * b, 0.95, 0.85))
-		# Nudillos al frente y pulgar al costado
-		_part(fist, _box(Vector3(0.095 * b, 0.042, 0.05)), Surf.BODY, glove, Vector3(0, -0.07, -0.045))
-		_part(fist, _sphere(0.027), Surf.BODY, glove, Vector3(-0.05 * side * b, -0.045, -0.025))
+		# Dedos doblados con cuatro nudillos al frente y pulgar cruzado
+		_part(fist, _box(Vector3(0.09 * b, 0.04, 0.045)), Surf.BODY, glove, Vector3(0, -0.07, -0.042))
+		for k in 4:
+			_part(fist, _sphere(0.016), Surf.BODY, glove, Vector3((-0.033 + k * 0.022) * b, -0.088, -0.058), Vector3.ZERO, Vector3(1.0, 0.9, 1.0))
+		_part(fist, _capsule(0.016, 0.06), Surf.BODY, glove, Vector3(-0.022 * side * b, -0.05, -0.068), Vector3(0, 0, 1.3 * side))
 		if data.armored:
 			_part(fist, _box(Vector3(0.1 * b, 0.045, 0.055)), Surf.METAL, accent, Vector3(0, -0.1, -0.06))
 		else:
 			_part(fist, _torus(0.05, 0.066), Surf.BODY, wrap, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3(b, 1.3, b))
 		var palm := "palm_" + s
 		_part(palm, _sphere(0.058), Surf.BODY, glove, Vector3(0, -0.058, 0), Vector3.ZERO, Vector3(1.0 * b, 1.0, 0.52))
-		# Dedos juntos y pulgar separado
-		_part(palm, _capsule(0.03, 0.14), Surf.BODY, glove, Vector3(0, -0.15, 0), Vector3.ZERO, Vector3(1.9 * b, 1.0, 0.62))
+		# Cuatro dedos (el medio más largo) y pulgar separado
+		var finger_len: Array[float] = [0.075, 0.088, 0.083, 0.066]
+		for k in 4:
+			var fx := (-0.033 + k * 0.022) * b
+			_part(palm, _capsule(0.0125, finger_len[k]), Surf.BODY, glove, Vector3(fx, -0.1 - finger_len[k] * 0.5, 0),
+				Vector3(0, 0, (k - 1.5) * 0.06 * side), Vector3(1.0, 1.0, 0.85))
 		_part(palm, _capsule(0.021, 0.085), Surf.BODY, glove, Vector3(-0.055 * side * b, -0.058, -0.02), Vector3(0, 0, 0.7 * side))
 
 
@@ -923,6 +976,30 @@ func set_transformed(active: bool) -> void:
 	_eye_material.emission_energy_multiplier = 2.5 if active else 0.5
 
 
+## Menús: reacción al hacerle clic (pose de victoria, estallido de aura y destello).
+## Devuelve false si ya estaba reaccionando.
+func preview_react() -> bool:
+	if _cheer > 0.0:
+		return false
+	_cheer = 2.4
+	_cheer_count += 1
+	_flash = 0.8
+	_flash_color = data.aura_color
+	_kick("chest", Vector3(-8.0, 0, 0))
+	_kick("head", Vector3(-6.0, 0, 0))
+	for lock in _locks:
+		lock.vel += Vector3(randf_range(-6, 6), 0, randf_range(-6, 6))
+	if _aura:
+		var burst := _aura.duplicate() as CPUParticles3D
+		burst.one_shot = true
+		burst.amount = 40
+		burst.color = data.aura_color * 0.6
+		burst.emitting = true
+		add_child(burst)
+		get_tree().create_timer(2.0).timeout.connect(burst.queue_free)
+	return true
+
+
 ## Reacción visual a un golpe: destello, sacudida y cambio de gesto de dolor.
 func react(blocked: bool, launched: bool) -> void:
 	if blocked:
@@ -973,15 +1050,27 @@ func animate(delta: float, f: Fighter) -> void:
 	_update_footsteps(f, local_v, grounded, delta)
 
 
-## Para los menús: flota en guardia y, de vez en cuando, saluda con una reverencia.
+## Para los menús: flota en guardia, sigue el cursor con la mirada y, de vez en
+## cuando, saluda con una reverencia. Al hacerle clic, responde con su pose de poder.
 func animate_preview(delta: float) -> void:
 	_time += delta
 	_preview_time += delta
+	_look = _look.lerp(look_target.clamp(Vector2(-1, -1), Vector2(1, 1)), minf(1.0, delta * 5.0))
 	var pose := _base()
 	_pose_hover(pose)
-	var cycle := fmod(_preview_time, 11.0)
-	if cycle > 7.5:
-		_pose_salute(pose, cycle - 7.5, false)
+	if _cheer > 0.0:
+		_cheer -= delta
+		_pose_victory(pose, false)
+		pose.brow = 0.6
+		pose.mouth = 0.55 + 0.25 * absf(sin(_time * 4.0))
+		_preview_time = 0.0  # no encadena el saludo justo después
+	else:
+		var cycle := fmod(_preview_time, 11.0)
+		if cycle > 7.5:
+			_pose_salute(pose, cycle - 7.5, false)
+		# Sigue el cursor: la cabeza gira más y el torso acompaña un poco.
+		pose.head = pose.head + Vector3(_look.y * 0.32, _look.x * 0.65, 0)
+		pose.chest = pose.chest + Vector3(_look.y * 0.08, _look.x * 0.2, 0)
 	_finalize(pose, false, 0.0)
 	_integrate(pose, delta)
 	_write_bones(pose, delta)
@@ -1637,6 +1726,11 @@ func _write_bones(p: Dictionary, delta: float) -> void:
 		_skeleton.set_bone_pose_rotation(bone, Quaternion.from_euler(Vector3(0, 0, _brow * 0.35 * side)))
 		var rest: Vector3 = _skeleton.get_bone_rest(bone).origin
 		_skeleton.set_bone_pose_position(bone, rest + Vector3(0, maxf(-_brow, 0.0) * 0.02, 0))
+
+	# Detalles de energía (costuras, emblema, botas): laten con el ki; brillan más
+	# transformado o al presumir en el menú.
+	var glow := _materials[Surf.GLOW]
+	glow.emission_energy_multiplier = (2.1 + 0.7 * sin(_time * 3.2)) * (1.8 if _transformed else 1.0) + (2.5 if _cheer > 0.0 else 0.0)
 
 	# Destello de golpe (emisión de los materiales del cuerpo)
 	if _flash > 0.0:
