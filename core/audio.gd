@@ -10,7 +10,7 @@ extends Node
 ## Los botones de toda la interfaz suenan solos (se enganchan al añadirse al árbol).
 ## Se silencia en modo headless y en capturas/benchmarks (--capture, --bench, --mute).
 
-const RATE := 22050      # música
+const RATE := 44100      # música (calidad de CD; antes 22 kHz sonaba apagada y con aliasing)
 const SFX_RATE := 32000  # efectos: más brillo y transientes más nítidos
 const SFX_VOICES := 20
 const CONFIG_PATH := "user://audio.cfg"
@@ -281,7 +281,7 @@ func _load_prerendered() -> bool:
 		loaded[sound] = variants
 	var tracks := {}
 	for track in [&"menu", &"battle"]:
-		var path := "res://audio/%s.wav" % track
+		var path := "res://audio/%s.res" % track  # sin importar: así no pasa por la compresión QOA
 		if not ResourceLoader.exists(path):
 			return false
 		var stream := load(path) as AudioStreamWAV
@@ -567,6 +567,7 @@ func _render_menu() -> Synth:
 	var beat := 60.0 / 80.0
 	var bars := 8
 	var s := Synth.new(bars * 4 * beat, RATE, true, _cancel)
+	s.fk = 22050.0 / RATE
 	var roots := [45, 41, 48, 43, 45, 41, 43, 40]
 	var chords := [[57, 60, 64, 71], [53, 57, 60, 67], [55, 60, 64, 67], [55, 59, 62, 69],
 		[57, 60, 64, 71], [53, 57, 60, 69], [55, 59, 62, 67], [56, 59, 64, 71]]
@@ -585,7 +586,7 @@ func _render_menu() -> Synth:
 			var bell := _hz(float(chord[3]) + 12.0)
 			s.tone(t0 + 2.0 * beat, 1.6, bell, bell, 0.03, 0, 0.002, 0.7)
 			s.tone(t0 + 2.0 * beat, 1.0, bell * 2.76, bell * 2.76, 0.01, 0, 0.002, 0.3)
-	s.echo(beat * 0.75, 0.3)
+	s.widen()
 	return s
 
 
@@ -594,8 +595,9 @@ func _render_battle() -> Synth:
 	var beat := 60.0 / 140.0
 	var bars := 8
 	var s := Synth.new(bars * 4 * beat, RATE, true, _cancel)
+	s.fk = 22050.0 / RATE
 	var roots := [45, 41, 48, 43, 45, 41, 43, 40]
-	var chords := [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62],
+	var chords := [[57, 60, 64],[53, 57, 60], [55, 60, 64], [55, 59, 62],
 		[57, 60, 64], [53, 57, 60], [55, 59, 62], [56, 59, 64]]
 	for bar in bars:
 		var t0 := bar * 4 * beat
@@ -635,7 +637,7 @@ func _render_battle() -> Synth:
 		var length: float = float(n[3]) * beat
 		s.tone(t, length * 0.95, f, f, 0.1, 1, 0.01, length * 2.0, 0.006, 0.35)
 		s.tone(t, length * 0.95, f * 0.5, f * 0.5, 0.04, 3, 0.01, length * 2.0)
-	s.echo(beat * 0.75, 0.18)
+	s.widen()
 	return s
 
 
@@ -662,6 +664,7 @@ class Synth:
 	var buf_r := PackedFloat32Array()  # canal derecho (vacío = mono)
 	var cancel: Array
 	var rng := RandomNumberGenerator.new()
+	var fk := 1.0  # escala de los filtros (la música se afinó a 22 kHz; a 44 kHz vale 0.5)
 
 	func _init(seconds: float, sample_rate: int, looped: bool, cancel_flag: Array) -> void:
 		rate = sample_rate
@@ -692,6 +695,8 @@ class Synth:
 		var inv_rate := 1.0 / rate
 		# Bucle interno sin llamadas a funciones salvo sin(): es lo que más se repite.
 		var phase := 0.0
+		if soft < 1.0:
+			soft *= fk
 		var step := f0 * inv_rate
 		var sweep_mul := exp(ratio / n) if sweep else 1.0  # barrido exponencial incremental
 		var env := amp
@@ -803,6 +808,9 @@ class Synth:
 		var att := maxf(attack * rate, 1.0)
 		var fall := exp(-1.0 / maxf(decay * rate, 1.0))
 		var rel := maxf(0.006 * rate, 1.0)
+		lp0 = minf(lp0 * fk, 1.0)
+		lp1 = minf(lp1 * fk, 1.0)
+		hp *= fk
 		# Filtro y compensación de volumen interpolados de forma incremental.
 		var a := lp0
 		var da := (lp1 - lp0) / n
@@ -882,6 +890,21 @@ class Synth:
 				comb[i] = v
 				wet[i] += v
 		return wet
+
+	## Estéreo limpio para la música: cada oído oye el mismo sonido con un retardo mínimo
+	## distinto (efecto Haas, sin eco audible ni cola) y el bucle sigue sin costuras.
+	func widen() -> void:
+		var size := buf.size()
+		var dl := int(0.007 * rate)
+		var dr := int(0.013 * rate)
+		var left := PackedFloat32Array()
+		left.resize(size)
+		buf_r = PackedFloat32Array()
+		buf_r.resize(size)
+		for i in size:
+			left[i] = buf[i] * 0.78 + buf[(i - dl + size) % size] * 0.3
+			buf_r[i] = buf[i] * 0.78 + buf[(i - dr + size) % size] * 0.3
+		buf = left
 
 	## Eco simple (en bucle, la cola vuelve al principio sin cortes).
 	func echo(delay: float, feedback: float) -> void:

@@ -21,8 +21,10 @@ func _initialize() -> void:
 			stream.save_to_wav("%s/sfx/%s_%d.wav" % [OUT, sound, v])
 			count += 1
 	var menu: AudioStreamWAV = audio._render_menu().to_stream(0.7)
-	menu.save_to_wav(OUT + "/menu.wav")
+	# La música se guarda como recurso .res (PCM sin comprimir): un .wav se importaría como
+	# QOA (con pérdida) y la música sonaría granulada.
+	ResourceSaver.save(menu, OUT + "/menu.res")
 	var battle: AudioStreamWAV = audio._render_battle().to_stream(0.75)
-	battle.save_to_wav(OUT + "/battle.wav")
+	ResourceSaver.save(battle, OUT + "/battle.res")
 	print("Audio generado: %d efectos + 2 músicas en %s" % [count, OUT])
 	quit()
