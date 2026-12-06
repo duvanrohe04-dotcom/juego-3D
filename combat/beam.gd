@@ -93,7 +93,7 @@ func _check_hits() -> void:
 
 	if tip.y <= 0.2:
 		Effects.burst(get_parent(), tip, color, 9.0, 0.7)
-		Effects.crater(get_parent(), tip, 5.0)
+		Effects.crater(get_parent(), tip, 5.0, color)
 		Audio.play(&"boom")
 		GameEvents.camera_shake.emit(0.7, 0.4)
 		stop()

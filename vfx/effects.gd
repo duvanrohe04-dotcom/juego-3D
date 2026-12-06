@@ -174,7 +174,16 @@ static func vanish(parent: Node, pos: Vector3, color: Color) -> void:
 
 
 ## Marca oscura en el suelo que se desvanece con el tiempo, con una nube de polvo.
-static func crater(parent: Node, pos: Vector3, radius := 3.0) -> void:
+## Si hay una arena, el cráter queda grabado en su suelo (chamuscado, con grietas y
+## brasas del color de la energía) y los impactos grandes lanzan una onda de choque.
+static func crater(parent: Node, pos: Vector3, radius := 3.0, color := Color(1.0, 0.45, 0.15)) -> void:
+	var arena := parent.get_tree().get_first_node_in_group(&"arena") if parent.is_inside_tree() else null
+	if arena:
+		arena.add_scar(pos, radius, color, 1.0 if radius >= 2.0 else 0.6)
+		if radius >= 4.0:
+			arena.shock_wave(pos, 1.0, color)
+		dust(parent, Vector3(pos.x, 0.3, pos.z), radius)
+		return
 	var instance := MeshInstance3D.new()
 	instance.mesh = _cached_mesh("crater%.1f" % radius, func() -> Mesh:
 		var disc := CylinderMesh.new()
@@ -196,6 +205,24 @@ static func crater(parent: Node, pos: Vector3, radius := 3.0) -> void:
 	tween.tween_property(mat, "albedo_color:a", 0.0, 3.0)
 	tween.tween_callback(instance.queue_free)
 	dust(parent, Vector3(pos.x, 0.3, pos.z), radius)
+
+
+## Quemadura pequeña en el suelo de la arena (ráfagas de ki). Sin arena, no hace nada.
+static func scorch(parent: Node, pos: Vector3, radius: float, color: Color) -> void:
+	if not parent.is_inside_tree():
+		return
+	var arena := parent.get_tree().get_first_node_in_group(&"arena")
+	if arena:
+		arena.add_scar(pos, radius, color, 0.7)
+
+
+## Onda de energía por el suelo de la arena (p. ej. al transformarse).
+static func ground_shock(parent: Node, pos: Vector3, strength: float, color: Color) -> void:
+	if not parent.is_inside_tree():
+		return
+	var arena := parent.get_tree().get_first_node_in_group(&"arena")
+	if arena:
+		arena.shock_wave(pos, strength, color)
 
 
 ## Nube de polvo que se abre en anillo a ras de suelo.

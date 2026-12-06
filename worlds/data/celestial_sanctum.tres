@@ -43,3 +43,4 @@ cloud_amount = 0.8
 animated_clouds = true
 aurora = true
 sky_life = 2
+ground_gloss = 0.35

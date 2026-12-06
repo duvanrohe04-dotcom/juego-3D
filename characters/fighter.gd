@@ -510,6 +510,8 @@ func _set_transformed(active: bool) -> void:
 		var color := data.aura_transformed_color
 		Effects.burst(get_parent(), get_chest_position(), color, 9.0, 0.6)
 		Effects.shockwave(get_parent(), global_position + Vector3.UP * 0.2, color, 18.0)
+		# La energía recorre el suelo de la arena (más fuerte si está cerca del suelo).
+		Effects.ground_shock(get_parent(), global_position, clampf(1.3 - global_position.y / 12.0, 0.3, 1.3), color)
 		GameEvents.camera_shake.emit(0.9, 0.5)
 		GameEvents.announce.emit(data.transform_name, color.lightened(0.3))
 

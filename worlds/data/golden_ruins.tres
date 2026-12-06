@@ -36,6 +36,7 @@ cloud_amount = 0.35
 animated_clouds = true
 aurora = false
 sky_life = 1
+ground_gloss = 0.15
 planet_color = Color(1, 0.95, 0.8, 1)
 planet_size = 200.0
 planet_direction = Vector3(-0.4, 0.3, -0.85)

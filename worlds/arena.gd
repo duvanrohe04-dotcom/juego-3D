@@ -183,6 +183,17 @@ uniform vec3 stone_color : source_color;
 uniform float ring_radius = 26.0;
 uniform float emblem_amount = 0.5;
 uniform float ground_radius = 100000.0;
+uniform float ground_gloss = 0.12;
+// Cicatrices de combate: xy = posición, z = radio, w = intensidad (se borra con el tiempo).
+uniform vec4 scars[12];
+// Calor de cada cicatriz: rgb = color de la energía, a = brasas al rojo (se enfría).
+uniform vec4 scar_heat[12];
+// Onda de choque que recorre el suelo: xy = centro, z = radio actual, w = fuerza.
+uniform vec4 shock = vec4(0.0);
+uniform vec3 shock_color : source_color = vec3(1.0);
+// Pies de los luchadores (xy, radio en w): las runas se encienden a su paso.
+uniform vec4 feet[3];
+uniform float rune_boost = 0.0;
 varying vec3 world_pos;
 
 void vertex() {
@@ -240,13 +251,70 @@ void fragment() {
 	float fill = (1.0 - smoothstep(0.8, 0.9, sv)) * 0.15;
 	float star = (edge * 0.9 + fill) * (1.0 - smoothstep(3.5, 6.5, r)) * emblem_amount;
 	col = mix(col, col * 0.7, (1.0 - smoothstep(ring_radius - 2.0, ring_radius + 0.5, r)) * 0.15);
-	ALBEDO = mix(col, accent, max(rune * 0.6, star * 0.35));
-	EMISSION = accent * (rune * 1.8 + star * 0.8);
+
+	// Grava: guijarros sueltos con su sombra de contacto, fuera de la plaza.
+	vec2 gp = p * 1.7;
+	vec2 gc = floor(gp);
+	float gh = hash2(gc);
+	vec2 gf = fract(gp) - 0.5 - (vec2(hash2(gc + 3.1), hash2(gc + 7.7)) - 0.5) * 0.5;
+	// Solo en algunas zonas (según el ruido) para que no formen una trama regular.
+	float has_pebble = step(0.8, gh) * smoothstep(0.5, 0.7, detail) * (1.0 - plaza) * (1.0 - path * 0.5);
+	float psize = 0.06 + hash2(gc + 1.3) * 0.08;
+	float pebble_shadow = (1.0 - smoothstep(psize, psize + 0.08, length(gf - vec2(0.04, 0.05)))) * has_pebble;
+	float pebble = (1.0 - smoothstep(psize, psize + 0.05, length(gf))) * has_pebble;
+	col *= 1.0 - pebble_shadow * 0.16;
+	col = mix(col, mix(stone_color, color_a, 0.35) * (0.85 + gh * 0.5), pebble * 0.45);
+
+	// Charcos / placas de hielo en las zonas bajas: más oscuros y espejados.
+	float wet = smoothstep(0.58, 0.72, 1.0 - macro + (detail - 0.5) * 0.35) * ground_gloss;
+	wet = max(wet, grout * plaza * ground_gloss * 0.6);
+	col *= 1.0 - wet * 0.3;
+
+	// Cicatrices del combate: cráter chamuscado, borde levantado, grietas radiales y brasas.
+	float scorch = 0.0;
+	float lip = 0.0;
+	vec3 heat = vec3(0.0);
+	for (int i = 0; i < 12; i++) {
+		vec4 s = scars[i];
+		if (s.w <= 0.001) {
+			continue;
+		}
+		vec2 dv = p - s.xy;
+		float d = length(dv) / s.z;
+		if (d > 1.7) {
+			continue;
+		}
+		float ka = fract(atan(dv.y, dv.x) * 1.1140846 + float(i) * 0.37 + (fine - 0.5) * 0.35 + d * 0.08);
+		float crack = (1.0 - smoothstep(0.0, 0.05 + 0.03 * (1.0 - d), abs(ka - 0.5))) * smoothstep(0.25, 0.55, d) * (1.0 - smoothstep(0.95, 1.65, d));
+		float core = 1.0 - smoothstep(0.3, 1.0, d + (detail - 0.5) * 0.35);
+		scorch = max(scorch, max(core, crack * 0.85) * s.w);
+		lip = max(lip, exp(-pow((d - 1.0) * 4.5, 2.0)) * s.w);
+		vec4 h = scar_heat[i];
+		heat += h.rgb * h.a * h.a * s.w * (core * (1.0 - smoothstep(0.0, 0.6, d)) * (0.2 + fine * 0.8) + crack * 0.4);
+	}
+	col *= 1.0 + lip * 0.3;
+	col = mix(col, col * 0.16 + vec3(0.015), scorch * 0.88);
+
+	// Onda de choque que recorre el suelo (transformaciones e impactos fuertes).
+	float sd = length(p - shock.xy);
+	float sw = exp(-pow((sd - shock.z) / 1.5, 2.0)) * shock.w;
+
+	// Las runas despiertan bajo los pies de los luchadores y laten al cargar energía.
+	float near = 0.0;
+	for (int i = 0; i < 3; i++) {
+		if (feet[i].w > 0.0) {
+			near = max(near, 1.0 - smoothstep(1.5, 10.0, length(p - feet[i].xy)));
+		}
+	}
+	float glow = 1.0 + near * 1.4 + rune_boost * (0.6 + 0.4 * sin(TIME * 6.0 - r * 0.45));
+
+	ALBEDO = mix(mix(col, accent, max(rune * 0.6, star * 0.35)), shock_color, sw * 0.35);
+	EMISSION = accent * (rune * 1.8 * glow + star * 0.8 * (1.0 + rune_boost)) + heat * 1.5 + shock_color * sw * 2.4;
 	// Las losas de piedra pulida y las runas brillan algo más que la tierra mate;
 	// así la luz y el bloom cinematográfico leen la superficie como material real.
 	float gloss = plaza * (1.0 - grout) * 0.42 + rune * 0.3;
-	ROUGHNESS = mix(0.98, 0.6, gloss);
-	SPECULAR = mix(0.4, 0.62, gloss);
+	ROUGHNESS = mix(mix(0.98, 0.6, gloss), 0.06, wet) + scorch * 0.1;
+	SPECULAR = mix(mix(0.4, 0.62, gloss), 0.75, wet);
 }
 """
 
@@ -523,11 +591,35 @@ var _rock_noise: FastNoiseLite
 var _rock_mat: ShaderMaterial
 var _detail_mat: ShaderMaterial
 var _crystal_mat: StandardMaterial3D
+# --- Arena viva: cicatrices, ondas de choque, cristales del anillo y clima ---
+const MAX_SCARS := 12
+var _scars: Array[Vector4] = []
+var _scar_heat: Array[Vector4] = []
+var _scar_age: PackedFloat32Array = []
+var _scar_next := 0
+var _scars_dirty := false
+var _shock := Vector4.ZERO
+var _ring_gem_mat: StandardMaterial3D
+var _ring_lights: Array[OmniLight3D] = []
+var _weather: Array[CPUParticles3D] = []
+var _env: Environment
+var _sun: DirectionalLight3D
+var _flash := 0.0
+var _lightning_timer := 6.0
+var _gem_flash := 0.0
+var _gem_near := 0.0
+var _base_ambient := 0.6
+var _base_sun := 1.3
 
 
 func build(world: WorldData) -> void:
 	data = world
 	_rng.seed = data.random_seed
+	add_to_group(&"arena")
+	for i in MAX_SCARS:
+		_scars.append(Vector4.ZERO)
+		_scar_heat.append(Vector4.ZERO)
+		_scar_age.append(0.0)
 	_build_environment()
 	_build_sun()
 	_build_ground()
@@ -542,7 +634,35 @@ func build(world: WorldData) -> void:
 	if data.floating_islands:
 		_build_floating_islands()
 	_build_sky_life()
+	_build_weather()
 	_build_motes()
+
+
+## Deja una cicatriz en el suelo (cráter chamuscado con grietas y brasas del color
+## de la energía que lo causó). Las más viejas se reciclan.
+func add_scar(pos: Vector3, radius: float, color: Color, heat := 1.0) -> void:
+	if _ground_material == null or Vector2(pos.x, pos.z).length() > TERRAIN_START:
+		return
+	var i := _scar_next
+	_scar_next = (_scar_next + 1) % MAX_SCARS
+	_scars[i] = Vector4(pos.x, pos.z, radius, 1.0)
+	_scar_heat[i] = Vector4(color.r, color.g, color.b, heat)
+	_scar_age[i] = 0.0
+	_scars_dirty = true
+
+
+## Onda de energía que recorre el suelo desde `pos` (transformaciones, rayos, impactos).
+func shock_wave(pos: Vector3, strength: float, color: Color) -> void:
+	if _ground_material == null:
+		return
+	_shock = Vector4(pos.x, pos.z, 0.5, clampf(strength, 0.0, 1.5))
+	_ground_material.set_shader_parameter("shock_color", color)
+	# Los cristales del anillo responden con un destello.
+	_flash_gems(1.0)
+
+
+func _flash_gems(amount: float) -> void:
+	_gem_flash = maxf(_gem_flash, amount)
 
 
 ## Quita las rocas destructibles dentro de un rectángulo del plano XZ (menús).
@@ -579,6 +699,10 @@ func _process(delta: float) -> void:
 		if _ambient:
 			_ambient.global_position.x = camera.global_position.x
 			_ambient.global_position.z = camera.global_position.z
+		# El clima cae alrededor de la cámara (la tormenta de arena entra por un lado).
+		for w in _weather:
+			w.global_position.x = camera.global_position.x + (-26.0 if data.weather == 4 else 0.0)
+			w.global_position.z = camera.global_position.z
 
 	# Islas flotantes: suben y bajan y giran despacio (vida ambiental).
 	for isle in _islands:
@@ -590,11 +714,12 @@ func _process(delta: float) -> void:
 	# Hierba reactiva: se aparta de los luchadores y se agita al cargar energía.
 	# A ~20 Hz basta (es un efecto suave) y ahorra consultas y envíos a la GPU cada cuadro.
 	_flora_accum += delta
-	if _flora_mat and _flora_accum >= 0.05:
+	if (_flora_mat or _ground_material) and _flora_accum >= 0.05:
 		var fdelta := _flora_accum
 		_flora_accum = 0.0
 		var points: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
 		var charging := false
+		var near_ring := 0.0
 		var i := 0
 		for f in get_tree().get_nodes_in_group(&"fighters"):
 			if not (f is Fighter):
@@ -606,12 +731,82 @@ func _process(delta: float) -> void:
 			if i < 3 and ground > 0.0:
 				points[i] = Vector4(pos.x, pos.z, 0.0, 2.6 * ground)
 				i += 1
+			# ¿Cerca de los pilares del anillo? Sus cristales se avivan.
+			var flat := Vector2(pos.x, pos.z).length()
+			near_ring = maxf(near_ring, 1.0 - clampf(absf(flat - RING_RADIUS - 3.5) / 10.0, 0.0, 1.0))
 			if fighter.state == Fighter.State.CHARGE or fighter.state == Fighter.State.BEAM_CHARGE or fighter.state == Fighter.State.TRANSFORMING:
 				charging = true
 		var target := 1.6 if charging else 0.0
 		_wind_boost = move_toward(_wind_boost, target, fdelta * (2.5 if charging else 1.2))
-		_flora_mat.set_shader_parameter("push_points", points)
-		_flora_mat.set_shader_parameter("wind_boost", _wind_boost)
+		_gem_near = move_toward(_gem_near, near_ring, fdelta * 2.0)
+		if _flora_mat:
+			_flora_mat.set_shader_parameter("push_points", points)
+			_flora_mat.set_shader_parameter("wind_boost", _wind_boost)
+		if _ground_material:
+			_ground_material.set_shader_parameter("feet", points)
+			_ground_material.set_shader_parameter("rune_boost", _wind_boost / 1.6)
+		_update_scars(fdelta)
+
+	_update_shock(delta, t)
+	_update_lightning(delta)
+
+
+## Las cicatrices se enfrían (las brasas se apagan) y, con el tiempo, el suelo se recupera.
+func _update_scars(delta: float) -> void:
+	for i in MAX_SCARS:
+		if _scars[i].w <= 0.0:
+			continue
+		_scar_age[i] += delta
+		var h := _scar_heat[i]
+		if h.w > 0.0:
+			h.w = maxf(0.0, h.w - delta * 0.28)
+			_scar_heat[i] = h
+		if _scar_age[i] > 40.0:
+			var s := _scars[i]
+			s.w = maxf(0.0, s.w - delta * 0.2)
+			_scars[i] = s
+		_scars_dirty = true
+	if _scars_dirty and _ground_material:
+		_scars_dirty = false
+		_ground_material.set_shader_parameter("scars", _scars)
+		_ground_material.set_shader_parameter("scar_heat", _scar_heat)
+
+
+func _update_shock(delta: float, t: float) -> void:
+	if _shock.w > 0.0 and _ground_material:
+		_shock.z += delta * 34.0
+		_shock.w = maxf(0.0, _shock.w - delta * 1.1)
+		_ground_material.set_shader_parameter("shock", _shock)
+	# Cristales del anillo: laten despacio, se avivan con los luchadores cerca y
+	# destellan con las ondas de choque. Su luz baña el suelo de la arena.
+	_gem_flash = move_toward(_gem_flash, 0.0, delta * 1.6)
+	if _ring_gem_mat:
+		var pulse := 0.5 + 0.5 * sin(t * 1.7)
+		var energy := 2.0 + pulse * 0.8 + _gem_near * 1.6 + _wind_boost + _gem_flash * 4.0
+		_ring_gem_mat.emission_energy_multiplier = energy
+		for light in _ring_lights:
+			if is_instance_valid(light):
+				light.light_energy = energy * 0.45
+
+
+## Tormenta: relámpagos lejanos que iluminan cielo y suelo durante un instante.
+func _update_lightning(delta: float) -> void:
+	if not data.lightning or _env == null:
+		return
+	_lightning_timer -= delta
+	if _lightning_timer <= 0.0:
+		_lightning_timer = _rng.randf_range(5.0, 13.0)
+		_flash = 1.0
+		get_tree().create_timer(_rng.randf_range(0.6, 1.8)).timeout.connect(func() -> void:
+			if is_inside_tree():
+				Audio.play(&"boom", -16.0))
+	if _flash > 0.0:
+		_flash = maxf(0.0, _flash - delta * 3.5)
+		# Doble parpadeo, como un relámpago real.
+		var f := _flash * (0.6 + 0.4 * absf(sin(_flash * 22.0)))
+		_env.ambient_light_energy = _base_ambient + f * 1.6
+		if _sun:
+			_sun.light_energy = _base_sun + f * 1.2
 
 
 # --- Cielo, luz y atmósfera ---------------------------------------------------------
@@ -661,6 +856,8 @@ func _build_environment() -> void:
 	# lo decide el sistema de calidad global, que se adapta a la GPU y al renderizador.
 	Graphics.apply_environment(env)
 
+	_env = env
+	_base_ambient = env.ambient_light_energy
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -677,6 +874,8 @@ func _build_sun() -> void:
 	# (sombras solo donde se pelea: lo lejano —montañas, astros— no las necesita).
 	Graphics.configure_sun(sun)
 	add_child(sun)
+	_sun = sun
+	_base_sun = sun.light_energy
 
 	# Luz de relleno opuesta, fría y sin sombras: da volumen a la cara oscura (look anime).
 	var fill := DirectionalLight3D.new()
@@ -704,6 +903,7 @@ func _build_ground() -> void:
 	mat.set_shader_parameter("noise_tex", _shared_noise())
 	mat.set_shader_parameter("ring_radius", RING_RADIUS)
 	mat.set_shader_parameter("stone_color", data.rock_color.lerp(data.ground_color_a, 0.3))
+	mat.set_shader_parameter("ground_gloss", data.ground_gloss)
 	if data.cloud_sea:
 		mat.set_shader_parameter("ground_radius", TERRAIN_START + 12.0)
 	_ground_material = mat
@@ -1094,6 +1294,10 @@ func _build_arena_ring() -> void:
 	gem.height = 1.3
 	gem.radial_segments = 4
 	gem.rings = 2
+	_ring_gem_mat = _crystal_mat.duplicate()
+	# Luces de los cristales: dan vida y color al suelo. Pocas y sin sombras (baratas);
+	# en calidad baja no hay.
+	var lit_pillars := 0 if Graphics.level <= Graphics.Quality.BAJO else (4 if Graphics.level <= Graphics.Quality.MEDIO or Platform.is_mobile() else 8)
 	for k in 8:
 		var a := TAU * (k + 0.5) / 8.0
 		var width := 0.8
@@ -1112,7 +1316,18 @@ func _build_arena_ring() -> void:
 		var plinth := BoxMesh.new()
 		plinth.size = Vector3(width * 2.4, 0.35, width * 2.4)
 		_ring_part(rock, _roughen(plinth, 0.05, 1.0), _detail_mat, Vector3(0, 0.12, 0), true)
-		_ring_part(rock, gem, _crystal_mat, Vector3(0, tall + 0.95, 0), false)
+		_ring_part(rock, gem, _ring_gem_mat, Vector3(0, tall + 0.95, 0), false)
+		if (lit_pillars == 8) or (lit_pillars == 4 and k % 2 == 0):
+			var light := OmniLight3D.new()
+			light.light_color = data.accent_color
+			light.light_energy = 1.0
+			light.omni_range = 11.0
+			light.omni_attenuation = 1.4
+			light.light_specular = 0.4
+			light.shadow_enabled = false
+			light.position = Vector3(0, tall + 0.95, 0)
+			rock.add_child(light)
+			_ring_lights.append(light)
 		add_child(rock)
 		rock.position = Vector3(cos(a), 0.0, sin(a)) * (RING_RADIUS + 3.5)
 		rock.rotation.y = -a + PI * 0.25
@@ -1363,6 +1578,141 @@ func _build_drift_particles(petals: bool) -> void:
 		p.initial_velocity_max = 4.0
 	_ambient = p
 	add_child(p)
+
+
+## Clima del mundo: nieve, lluvia (con salpicaduras), ceniza o tormenta de arena.
+## Partículas que siguen a la cámara; la cantidad se ajusta a la calidad gráfica.
+func _build_weather() -> void:
+	if data.weather == 0 or data.weather_amount <= 0.0:
+		return
+	var density := Graphics.detail_scale() * data.weather_amount * (0.55 if Platform.is_mobile() else 1.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.disable_receive_shadows = true
+	mat.albedo_texture = UIStyle.glow_texture(true)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var quad := QuadMesh.new()
+	quad.material = mat
+	var p := CPUParticles3D.new()
+	p.local_coords = false
+	p.mesh = quad
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.12, 0.85, 1.0])
+	match data.weather:
+		1:  # Nieve: copos que caen despacio, mecidos por el viento
+			quad.size = Vector2.ONE * 0.3
+			p.amount = int(650 * density)
+			p.lifetime = 7.0
+			p.emission_box_extents = Vector3(22, 1, 22)
+			p.position.y = 20.0
+			p.direction = Vector3(0.3, -1, 0.1)
+			p.spread = 20.0
+			p.gravity = Vector3(0.6, -2.4, 0.25)
+			p.initial_velocity_min = 0.4
+			p.initial_velocity_max = 1.2
+			p.scale_amount_min = 0.5
+			p.scale_amount_max = 1.4
+			fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.95), Color(0.95, 0.97, 1, 0.9), Color(1, 1, 1, 0)])
+		2:  # Lluvia: gotas estiradas en su dirección de caída
+			mat.albedo_texture = null
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+			mat.billboard_keep_scale = true
+			quad.size = Vector2(0.025, 0.7)
+			# Las gotas que pasan pegadas a la cámara se desvanecen (si no, se ven enormes).
+			mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+			mat.distance_fade_min_distance = 2.0
+			mat.distance_fade_max_distance = 6.0
+			p.amount = int(900 * density)
+			p.lifetime = 0.75
+			p.emission_box_extents = Vector3(26, 1, 26)
+			p.position.y = 17.0
+			p.direction = Vector3(0.08, -1, 0.04)
+			p.spread = 2.0
+			p.gravity = Vector3(0, -12, 0)
+			p.initial_velocity_min = 20.0
+			p.initial_velocity_max = 26.0
+			var rain := data.sky_horizon_color.lerp(Color(0.85, 0.9, 1.0), 0.6)
+			fade.colors = PackedColorArray([Color(rain, 0), Color(rain, 0.45), Color(rain, 0.4), Color(rain, 0)])
+			_build_rain_splashes(density, rain)
+		3:  # Ceniza: copos grises y alguna brasa, flotando a la deriva
+			quad.size = Vector2.ONE * 0.26
+			p.amount = int(420 * density)
+			p.lifetime = 9.0
+			p.emission_box_extents = Vector3(22, 7, 22)
+			p.position.y = 9.0
+			p.direction = Vector3(0.5, -0.3, 0.2)
+			p.spread = 60.0
+			p.gravity = Vector3(0.4, -0.7, 0.15)
+			p.initial_velocity_min = 0.3
+			p.initial_velocity_max = 1.0
+			p.angular_velocity_min = -90.0
+			p.angular_velocity_max = 90.0
+			var ash := Gradient.new()
+			ash.offsets = PackedFloat32Array([0.0, 0.85, 1.0])
+			ash.colors = PackedColorArray([Color(0.5, 0.47, 0.5), Color(0.75, 0.72, 0.7), data.accent_color.lightened(0.4)])
+			p.color_initial_ramp = ash
+			fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.75), Color(1, 1, 1, 0)])
+		4:  # Arena: ráfagas de polvo que barren la arena en horizontal
+			quad.size = Vector2.ONE * 0.5
+			p.amount = int(260 * density)
+			p.lifetime = 3.2
+			p.emission_box_extents = Vector3(10, 3.5, 34)
+			p.position = Vector3(-26, 3.0, 0)
+			p.direction = Vector3(1, 0.05, 0.15)
+			p.spread = 8.0
+			p.gravity = Vector3(1.5, -0.2, 0)
+			p.initial_velocity_min = 12.0
+			p.initial_velocity_max = 20.0
+			p.scale_amount_min = 0.6
+			p.scale_amount_max = 2.6
+			var sand := data.ground_color_a.lerp(data.sun_color, 0.45)
+			fade.colors = PackedColorArray([Color(sand, 0), Color(sand, 0.5), Color(sand, 0.35), Color(sand, 0)])
+	p.preprocess = p.lifetime
+	p.color_ramp = fade
+	p.amount = maxi(p.amount, 12)
+	add_child(p)
+	_weather.append(p)
+
+
+## Salpicaduras de lluvia en el suelo, alrededor de la cámara.
+func _build_rain_splashes(density: float, color: Color) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = UIStyle.glow_texture(true)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.22, 0.12)
+	quad.material = mat
+	var p := CPUParticles3D.new()
+	p.local_coords = false
+	p.mesh = quad
+	p.amount = maxi(12, int(220 * density))
+	p.lifetime = 0.35
+	p.preprocess = 0.35
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(18, 0.02, 18)
+	p.position.y = 0.06
+	p.direction = Vector3.UP
+	p.spread = 35.0
+	p.gravity = Vector3(0, -9, 0)
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 1.8
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.4))
+	curve.add_point(Vector2(1, 1.3))
+	p.scale_amount_curve = curve
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(color, 0.55), Color(color, 0)])
+	p.color_ramp = fade
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	_weather.append(p)
 
 
 ## Motas de energía que flotan alrededor de la cámara (polvo de estrellas 3D).

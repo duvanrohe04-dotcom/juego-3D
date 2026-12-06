@@ -86,6 +86,7 @@ func _physics_process(delta: float) -> void:
 			_explode(1.4)
 			return
 	if global_position.y < 0.1:
+		Effects.scorch(get_parent(), global_position, 1.1, color)
 		_explode(1.6)
 
 

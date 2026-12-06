@@ -50,6 +50,13 @@ extends Resource
 @export var aurora := false
 ## Vida en el cielo: bandada de aves, pétalos al viento o brasas que ascienden.
 @export_enum("Ninguna", "Aves", "Pétalos", "Brasas") var sky_life := 0
+## Clima que cae sobre la arena (sigue a la cámara).
+@export_enum("Despejado", "Nieve", "Lluvia", "Ceniza", "Arena") var weather := 0
+@export_range(0.0, 1.5) var weather_amount := 1.0
+## Relámpagos lejanos que iluminan el cielo de vez en cuando.
+@export var lightning := false
+## Suelo mojado o helado: charcos / placas de hielo que reflejan el cielo (0 = seco).
+@export_range(0.0, 1.0) var ground_gloss := 0.12
 
 @export_group("Astros")
 @export var planet_color := Color(0.85, 0.7, 0.95)
