@@ -662,6 +662,8 @@ func build(world: WorldData) -> void:
 
 
 func _build_backdrop() -> void:
+	if "--no-backdrop" in OS.get_cmdline_user_args():
+		return
 	var backdrop := Backdrop.new()
 	backdrop.name = "Fondo"
 	add_child(backdrop)

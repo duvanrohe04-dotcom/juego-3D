@@ -1050,6 +1050,10 @@ func animate(delta: float, f: Fighter) -> void:
 	_update_footsteps(f, local_v, grounded, delta)
 
 
+var _slow_secondary := Platform.is_mobile()  # pelo y telas a 30 Hz en el teléfono
+var _secondary_acc := 0.0
+
+
 ## Para los menús: flota en guardia, sigue el cursor con la mirada y, de vez en
 ## cuando, saluda con una reverencia. Al hacerle clic, responde con su pose de poder.
 func animate_preview(delta: float) -> void:
@@ -1745,17 +1749,32 @@ func _write_bones(p: Dictionary, delta: float) -> void:
 # --- Pelo y telas -------------------------------------------------------------
 
 func _update_secondary(world_velocity: Vector3, delta: float) -> void:
+	# En el teléfono el pelo y las telas se calculan a 30 Hz (a ojo es igual y cuesta la mitad).
+	if _slow_secondary:
+		_secondary_acc += delta
+		if _secondary_acc < 0.03:
+			return
+		delta = _secondary_acc
+		_secondary_acc = 0.0
 	var wind := Vector3(sin(_time * 0.7) * 1.3, 0.0, cos(_time * 0.53) * 0.9)
 	var air := -world_velocity + wind
 	var steps := maxi(1, ceili(delta * 60.0))
 	var h := delta / steps
+	# Las posturas de los huesos de anclaje se leen ANTES de mover ninguna cadena: así el
+	# esqueleto se recalcula una sola vez en lugar de una por cadena.
+	var skeleton_xf := _skeleton.global_transform
+	var bases: Array[Basis] = []
 	for chain in _chains:
-		_update_chain(chain, air, h, steps)
+		bases.append((skeleton_xf * _skeleton.get_bone_global_pose(chain.attach)).basis.orthonormalized())
+	var head := Basis.IDENTITY
+	if not _locks.is_empty():
+		head = (skeleton_xf * _skeleton.get_bone_global_pose(_bone["head"])).basis.orthonormalized()
+	for c in _chains.size():
+		_update_chain(_chains[c], air, h, steps, bases[c])
 
 	_hair_scale = lerpf(_hair_scale, 1.25 if _transformed else 1.0, minf(1.0, delta * 8.0))
 	if _locks.is_empty():
 		return
-	var head := (_skeleton.global_transform * _skeleton.get_bone_global_pose(_bone["head"])).basis.orthonormalized()
 	var air_local := head.transposed() * air
 	for lock in _locks:
 		var target := Vector3(
@@ -1770,11 +1789,10 @@ func _update_secondary(world_velocity: Vector3, delta: float) -> void:
 
 ## Cada tramo intenta colgar en la dirección de (gravedad + viento relativo), con un
 ## muelle que le da retraso y ondulación (más fuerte cuanto más rápido va).
-func _update_chain(chain: Chain, air: Vector3, h: float, steps: int) -> void:
+func _update_chain(chain: Chain, air: Vector3, h: float, steps: int, parent: Basis) -> void:
 	var pull := Vector3.DOWN * 9.0 + air * chain.drag
 	var speed := air.length()
 	var wave_amount := chain.flutter * (0.3 + minf(speed / 14.0, 1.4))
-	var parent := (_skeleton.global_transform * _skeleton.get_bone_global_pose(chain.attach)).basis.orthonormalized()
 	for i in chain.bones.size():
 		var d := parent.transposed() * pull
 		var length := maxf(d.length(), 0.001)
