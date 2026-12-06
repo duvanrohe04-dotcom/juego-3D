@@ -204,7 +204,13 @@ func _setup_buses() -> void:
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, &"Master")
 			# Limitador: muchos golpes a la vez no distorsionan.
-			AudioServer.add_bus_effect(idx, AudioEffectLimiter.new())
+			var limiter := AudioEffectLimiter.new()
+			if bus_name == &"Music":
+				# El «soft clip» de fábrica sube +2 dB y recorta los picos de la música
+				# (ondas aplastadas = chasquidos medidos en la salida real).
+				limiter.soft_clip_db = 0.0
+				limiter.ceiling_db = -1.0
+			AudioServer.add_bus_effect(idx, limiter)
 	_apply_volumes()
 
 
