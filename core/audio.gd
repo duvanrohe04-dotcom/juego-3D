@@ -78,6 +78,9 @@ func _ready() -> void:
 	for i in SFX_VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = &"SFX"
+		# En la web, el modo «muestra» no reproduce los WAV comprimidos (QOA): se fuerza el
+		# modo flujo, que los decodifica el propio motor y suena igual en todas partes.
+		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		add_child(p)
 		_voices.append(p)
 	_music_a = _make_music_player()
@@ -103,7 +106,7 @@ func _ready() -> void:
 		_thread = Thread.new()
 		_thread.start(_render_all)
 	if "--time-build" in OS.get_cmdline_user_args():
-		print("AUTOLOAD Audio: %d ms, arranque en %d ms" % [Time.get_ticks_msec() - _t0, _t0])
+		print("AUTOLOAD Audio: %d ms, arranque en %d ms, efectos %d, musica %d, hilo %s" % [Time.get_ticks_msec() - _t0, _t0, _sfx.size(), _music.size(), _thread != null])
 
 
 func _exit_tree() -> void:
@@ -223,6 +226,7 @@ func _apply_volumes() -> void:
 func _make_music_player() -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.bus = &"Music"
+	p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(p)
 	return p
 

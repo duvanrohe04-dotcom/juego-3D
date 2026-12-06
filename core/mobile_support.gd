@@ -142,6 +142,8 @@ func _keyboard_height() -> float:
 		var value: Variant = JavaScriptBridge.eval(
 			"window.__furiaTeclado ? window.__furiaTeclado() : ((window.visualViewport ? Math.max(0, window.innerHeight - window.visualViewport.height) * window.devicePixelRatio : 0) + ',0')", true)
 		return float(str(value).split(",")[0])
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		return 0.0  # PC con pantalla táctil: no hay teclado del sistema que medir
 	return float(DisplayServer.virtual_keyboard_get_height())
 
 

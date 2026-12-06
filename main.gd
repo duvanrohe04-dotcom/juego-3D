@@ -75,6 +75,9 @@ func _warm_up_effects(at: Vector3) -> void:
 	add_child(holder)
 	var color := Color(0.4, 0.8, 1.0)
 	Effects.burst(holder, at, color, 0.4, 0.2)
+	# Estallido grande: trae una luz dinámica; la primera vez que aparece una luz, el motor
+	# recompila los materiales de la escena (era el tirón de los jefes y los rayos).
+	Effects.burst(holder, at, color, 2.6, 0.3)
 	Effects.impact_star(holder, at, color, 0.4)
 	Effects.sparks(holder, at, color, 4, 1.0)
 	Effects.shockwave(holder, at, color, 0.5)
@@ -87,6 +90,24 @@ func _warm_up_effects(at: Vector3) -> void:
 		orb.material_override = Effects.glow_material(color, 4.0, alpha)
 		holder.add_child(orb)
 		orb.global_position = at
+	# Aro y estela de partículas (pulso del vacío, meteoritos, rayos del escenario).
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.04
+	torus.outer_radius = 0.06
+	torus.rings = 6
+	torus.ring_segments = 4
+	ring.mesh = torus
+	ring.material_override = Effects.glow_material(color, 6.0, 0.85)
+	holder.add_child(ring)
+	ring.global_position = at
+	var trail := CPUParticles3D.new()
+	trail.amount = 4
+	trail.lifetime = 0.2
+	trail.mesh = Effects.sphere_mesh(0.05, 6)
+	trail.material_override = Effects.glow_material(color, 4.0, 0.7)
+	holder.add_child(trail)
+	trail.global_position = at
 	for i in 3:
 		await get_tree().process_frame
 	if is_instance_valid(holder):
