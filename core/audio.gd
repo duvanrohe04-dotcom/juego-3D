@@ -568,6 +568,7 @@ func _render_menu() -> Synth:
 	var bars := 8
 	var s := Synth.new(bars * 4 * beat, RATE, true, _cancel)
 	s.fk = 22050.0 / RATE
+	s.smooth = true
 	var roots := [45, 41, 48, 43, 45, 41, 43, 40]
 	var chords := [[57, 60, 64, 71], [53, 57, 60, 67], [55, 60, 64, 67], [55, 59, 62, 69],
 		[57, 60, 64, 71], [53, 57, 60, 69], [55, 59, 62, 67], [56, 59, 64, 71]]
@@ -596,13 +597,14 @@ func _render_battle() -> Synth:
 	var bars := 8
 	var s := Synth.new(bars * 4 * beat, RATE, true, _cancel)
 	s.fk = 22050.0 / RATE
+	s.smooth = true
 	var roots := [45, 41, 48, 43, 45, 41, 43, 40]
 	var chords := [[57, 60, 64],[53, 57, 60], [55, 60, 64], [55, 59, 62],
 		[57, 60, 64], [53, 57, 60], [55, 59, 62], [56, 59, 64]]
 	for bar in bars:
 		var t0 := bar * 4 * beat
 		for m in chords[bar]:
-			s.tone(t0, 4.0 * beat, _hz(m), _hz(m), 0.035, 2, 0.06, 6.0, 0.004, 0.15)
+			s.tone(t0, 4.5 * beat, _hz(m), _hz(m), 0.035, 2, 0.06, 6.0, 0.004, 0.15)
 		var root: int = roots[bar]
 		for e in 8:
 			var m := root + (12 if e % 4 == 3 else 0)
@@ -652,7 +654,8 @@ func _snare(s: Synth, t: float, amp: float) -> void:
 
 
 func _hat(s: Synth, t: float, amp: float) -> void:
-	s.noise(t, 0.05, 0.1 * amp, 0.0005, 0.012, 0.98, 0.98, 0.55)
+	# Paso bajo ~8 kHz (1.4 × fk = 0.7): sin el siseo agudo y áspero de ruido blanco.
+	s.noise(t, 0.05, 0.07 * amp, 0.0005, 0.012, 1.4, 1.4, 0.55)
 
 
 ## Sintetizador mínimo: mezcla osciladores, FM y ruido en un búfer mono; la
@@ -664,6 +667,7 @@ class Synth:
 	var buf_r := PackedFloat32Array()  # canal derecho (vacío = mono)
 	var cancel: Array
 	var rng := RandomNumberGenerator.new()
+	var smooth := false  # apagado suave de las notas (solo música)
 	var fk := 1.0  # escala de los filtros (la música se afinó a 22 kHz; a 44 kHz vale 0.5)
 
 	func _init(seconds: float, sample_rate: int, looped: bool, cancel_flag: Array) -> void:
@@ -691,6 +695,8 @@ class Synth:
 		var att := maxf(attack * rate, 1.0)
 		var fall := exp(-1.0 / maxf(decay * rate, 1.0))
 		var rel := maxf(0.008 * rate, 1.0)
+		if smooth:  # música: la nota se apaga despacio (cortada en seco, cada compás «chasqueaba»)
+			rel = clampf(n * 0.3, 0.02 * rate, 0.6 * rate)
 		var vib := TAU * 5.5 / rate
 		var inv_rate := 1.0 / rate
 		# Bucle interno sin llamadas a funciones salvo sin(): es lo que más se repite.
