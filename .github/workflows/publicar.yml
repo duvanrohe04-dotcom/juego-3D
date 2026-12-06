@@ -69,6 +69,16 @@ jobs:
       - name: Importar el proyecto
         run: ~/godot/godot --headless --path . --import || true
 
+      - name: Número de versión (para que los juegos instalados detecten las actualizaciones)
+        run: |
+          N=${{ github.run_number }}
+          sed -i "s/^config\/version=.*/config\/version=\"$N\"/" project.godot
+          sed -i "s/var BUILD = 0;/var BUILD = $N;/" export_presets.cfg
+          mkdir -p sitio
+          echo "{\"build\": $N, \"name\": \"1.0.$N\"}" > sitio/version.json
+          grep -n "^config/version" project.godot
+          grep -c "var BUILD = $N;" export_presets.cfg
+
       - name: Exportar web (también para iPhone/iPad)
         run: |
           mkdir -p sitio/jugar

@@ -20,6 +20,7 @@ run/main_scene="res://ui/account/login_screen.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 config/quit_on_go_back=false
+config/version="0"
 
 [autoload]
 
@@ -31,6 +32,7 @@ Transition="*res://core/scene_transition.gd"
 Graphics="*res://core/graphics.gd"
 Audio="*res://core/audio.gd"
 MobileSupport="*res://core/mobile_support.gd"
+UpdateChecker="*res://core/update_checker.gd"
 
 [display]
 
