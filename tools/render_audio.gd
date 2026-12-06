@@ -18,7 +18,7 @@ func _initialize() -> void:
 		var info: Array = audio.SFX[sound]
 		for v in int(info[2]):
 			var stream: AudioStreamWAV = audio._build_sfx(sound, v).to_stream(float(info[1]))
-			stream.save_to_wav("%s/sfx/%s_%d.wav" % [OUT, sound, v])
+			ResourceSaver.save(stream, "%s/sfx/%s_%d.res" % [OUT, sound, v])  # sin QOA (con pérdida)
 			count += 1
 	var menu: AudioStreamWAV = audio._render_menu().to_stream(0.7)
 	# La música se guarda como recurso .res (PCM sin comprimir): un .wav se importaría como
