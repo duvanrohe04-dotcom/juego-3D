@@ -97,7 +97,9 @@ func apply_global() -> void:
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if (scale < 0.98 and is_forward_plus()) \
 		else Viewport.SCALING_3D_MODE_BILINEAR
 	# Antialiasing: MSAA sube con la calidad; FXAA solo en las bajas (ya suaviza barato).
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][level]
+	# MSAA 4x es caro (cada píxel ×4): el contorno toon ya define bien los bordes, así que
+	# 2x basta en Medio/Alto y 4x queda para Ultra.
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if level <= Quality.MEDIO else Viewport.SCREEN_SPACE_AA_DISABLED
 	if is_forward_plus():
 		vp.use_taa = level >= Quality.ALTO

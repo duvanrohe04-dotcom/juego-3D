@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furia Astral · Descargar</title>
+<style>
+  :root { --gold: #ffcb3d; --cyan: #4fd6ff; --bg: #070b1c; --panel: #0f1630; --text: #e9eefc; --muted: #9aa6c8; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text); background: radial-gradient(ellipse at 50% -10%, #23306b 0%, var(--bg) 60%) fixed;
+    display: flex; flex-direction: column; align-items: center; padding: 48px 20px;
+  }
+  h1 { margin: 0; font-size: clamp(2.4rem, 7vw, 4rem); letter-spacing: .04em; color: var(--gold);
+       text-shadow: 0 0 24px rgba(255, 203, 61, .35); }
+  .tag { margin: 6px 0 36px; color: var(--cyan); letter-spacing: .35em; font-size: .8rem; text-transform: uppercase; }
+  .grid { display: grid; gap: 18px; width: min(920px, 100%); grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .card { background: linear-gradient(160deg, #141d3d, var(--panel)); border: 1px solid #2a3870; border-radius: 14px;
+          padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+  .card h2 { margin: 0; font-size: 1.3rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.45; flex: 1; }
+  .btn { display: block; text-align: center; padding: 14px 18px; border-radius: 10px; font-weight: 700; text-decoration: none;
+         background: var(--gold); color: #1a1300; transition: transform .12s, box-shadow .12s; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(255, 203, 61, .35); }
+  .btn.alt { background: var(--cyan); color: #00202b; }
+  .size { font-size: .8rem; color: var(--muted); text-align: center; }
+  footer { margin-top: 40px; color: var(--muted); font-size: .8rem; text-align: center; max-width: 640px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <h1>FURIA ASTRAL</h1>
+  <div class="tag">Peleas de honor y ki</div>
+  <div class="grid">
+    <div class="card">
+      <h2>🪟 Windows</h2>
+      <p>Descarga el .zip, descomprímelo y abre <b>FuriaAstral.exe</b>. Si Windows avisa («Windows protegió tu PC»), pulsa <i>Más información → Ejecutar de todas formas</i>.</p>
+      <a class="btn" href="descargas/FuriaAstral-Windows.zip" download>Descargar para Windows</a>
+      <div class="size">Windows 10/11 · 64 bits</div>
+    </div>
+    <div class="card">
+      <h2>🤖 Android</h2>
+      <p>Descarga el .apk en el teléfono y ábrelo. Android pedirá permitir «instalar apps de origen desconocido» para tu navegador la primera vez.</p>
+      <a class="btn" href="descargas/FuriaAstral-Android.apk" download>Descargar para Android</a>
+      <div class="size">Android 7+ · ARM 64 bits</div>
+    </div>
+    <div class="card">
+      <h2>🍎 iPhone / iPad y navegador</h2>
+      <p>Juega sin instalar nada desde Safari, Chrome o cualquier navegador moderno, con controles táctiles. En iPhone: <i>Compartir → Añadir a pantalla de inicio</i> para tenerlo como app.</p>
+      <a class="btn alt" href="jugar/">Jugar en el navegador</a>
+      <div class="size">iOS 15+ · cualquier PC</div>
+    </div>
+  </div>
+  <footer>Juego de peleas 3D con personajes y mundos originales. Tu progreso se guarda en el dispositivo donde juegas.</footer>
+</body>
+</html>

@@ -1902,7 +1902,8 @@ static func _shape(key: String, make: Callable) -> Array:
 
 # Pocos segmentos: con el sombreado toon y el contorno no se nota.
 static func _sphere(radius: float) -> Array:
-	var segments := 8 if radius < 0.05 else 14
+	# Las piezas diminutas (dedos, nudillos, pupilas) no necesitan tantas caras.
+	var segments := 6 if radius < 0.025 else (8 if radius < 0.05 else 14)
 	return _shape("s%.4f" % radius, func() -> Mesh:
 		var mesh := SphereMesh.new()
 		mesh.radius = radius

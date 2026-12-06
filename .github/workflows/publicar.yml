@@ -1,0 +1,109 @@
+# Compila Furia Astral (Windows, Android y web) en cada cambio subido a main y publica
+# la página de descargas en GitHub Pages. Así los enlaces siempre dan la última versión:
+#   https://duvanrohe04-dotcom.github.io/juego-3D/
+# Requisito (una sola vez): Settings → Pages → Source: «GitHub Actions».
+
+name: Compilar y publicar el juego
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Si llegan varios cambios seguidos, solo se publica el último.
+concurrency:
+  group: publicar
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_URL: https://github.com/godotengine/godot/releases/download/4.7.2-stable
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot y plantillas (en caché)
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Descargar Godot y plantillas de exportación
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates
+          curl -fsSL -o /tmp/godot.zip "$GODOT_URL/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          curl -fsSL -o /tmp/templates.tpz "$GODOT_URL/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/templates.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Android (SDK del runner y firma fija del proyecto)
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
+      - name: Importar el proyecto
+        run: ~/godot/godot --headless --path . --import || true
+
+      - name: Exportar web (también para iPhone/iPad)
+        run: |
+          mkdir -p sitio/jugar
+          ~/godot/godot --headless --path . --export-release "Web" sitio/jugar/index.html
+
+      - name: Exportar Windows
+        run: |
+          mkdir -p build/windows sitio/descargas
+          ~/godot/godot --headless --path . --export-release "Windows" build/windows/FuriaAstral.exe
+          (cd build/windows && zip -q -9 ../../sitio/descargas/FuriaAstral-Windows.zip *)
+
+      - name: Exportar Android
+        env:
+          # Misma firma siempre: el APK nuevo se instala encima del anterior (se conserva el progreso).
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/android_firma/furia_astral.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: furiaastral
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'furiaastral' }}
+        run: |
+          ~/godot/godot --headless --path . --export-release "Android" sitio/descargas/FuriaAstral-Android.apk
+
+      - name: Página de descargas
+        run: |
+          cp docs/index.html sitio/index.html
+          ls -la sitio sitio/descargas sitio/jugar
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

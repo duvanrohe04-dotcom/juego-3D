@@ -71,106 +71,116 @@ vec4 clouds(vec3 d, vec3 sdir, bool has_sun) {
 	float sunward = has_sun ? pow(max(dot(normalize(d.xz + vec2(0.0001, 0.0)), sd2), 0.0), 3.0) : 0.0;
 	vec3 shade = mix(horizon_color, top_color, 0.5) * 0.7;
 	vec3 lit = mix(horizon_color, vec3(1.0), 0.55) + sun_color * 0.22;
-
-	// Cúmulos: plano proyectado; la diferencia con una muestra desplazada hacia el sol
-	// hace de autosombra (cara iluminada arriba/del lado del sol, base más oscura).
-	// Deriva lenta con el tiempo: las nubes cruzan el cielo empujadas por el viento.
 	vec2 drift = vec2(TIME * 0.004, TIME * 0.0013) * cloud_drift;
-	vec2 cp = d.xz / (max(h, 0.0) + 0.09) + drift;
-	float c = fbm(vec3(cp * 0.85, 0.5));
-	float c2 = fbm(vec3(cp * 0.85 + sd2 * 0.18, 0.5));
-	float lo = 0.6 - cloud_amount * 0.2;
-	float cover = smoothstep(lo, lo + 0.14, c);
-	cover *= smoothstep(-0.01, 0.035, h) * (1.0 - smoothstep(0.22, 0.55, h));
-	float light = clamp((c - c2) * 5.0 + 0.55, 0.0, 1.0);
-	vec3 col = mix(shade, lit, light);
-	float edge = smoothstep(0.0, 0.35, cover) * (1.0 - smoothstep(0.35, 0.9, cover));
-	col += sun_color * edge * sunward * 0.8;  // borde plateado a contraluz
-	col = mix(col, horizon_color * 1.05, exp(-max(h, 0.0) * 16.0) * 0.55);  // bruma lejana
-	cover *= clamp(cloud_amount * 1.4, 0.0, 1.0);
+
+	// Cúmulos (solo cerca del horizonte): plano proyectado; la diferencia con una muestra
+	// desplazada hacia el sol hace de autosombra. El ruido caro solo se calcula donde
+	// puede haber nube (optimización: el resto del cielo se lo salta).
+	vec3 col = shade;
+	float cover = 0.0;
+	if (h < 0.55) {
+		vec2 cp = d.xz / (max(h, 0.0) + 0.09) + drift;
+		float c = fbm(vec3(cp * 0.85, 0.5));
+		float lo = 0.6 - cloud_amount * 0.2;
+		cover = smoothstep(lo, lo + 0.14, c);
+		cover *= smoothstep(-0.01, 0.035, h) * (1.0 - smoothstep(0.22, 0.55, h));
+		if (cover > 0.002) {
+			float c2 = fbm(vec3(cp * 0.85 + sd2 * 0.18, 0.5));
+			float light = clamp((c - c2) * 5.0 + 0.55, 0.0, 1.0);
+			col = mix(shade, lit, light);
+			float edge = smoothstep(0.0, 0.35, cover) * (1.0 - smoothstep(0.35, 0.9, cover));
+			col += sun_color * edge * sunward * 0.8;  // borde plateado a contraluz
+			col = mix(col, horizon_color * 1.05, exp(-max(h, 0.0) * 16.0) * 0.55);  // bruma lejana
+		}
+		cover *= clamp(cloud_amount * 1.4, 0.0, 1.0);
+	}
 
 	// Cirros: vetas finas y estiradas en lo alto, con deriva más rápida.
-	vec2 hp = d.xz / (h + 0.3) + drift * 2.3;
-	float w = fbm(vec3(hp.x * 0.7, hp.y * 2.6, 7.0));
-	float wisp = smoothstep(0.55, 0.78, w) * smoothstep(0.08, 0.3, h) * (1.0 - smoothstep(0.65, 0.95, h)) * cloud_amount * 0.4;
-	col = mix(col, lit + sun_color * sunward * 0.2, wisp / max(cover + wisp, 0.001));
+	float wisp = 0.0;
+	if (h > 0.08 && h < 0.95) {
+		vec2 hp = d.xz / (h + 0.3) + drift * 2.3;
+		float w = fbm(vec3(hp.x * 0.7, hp.y * 2.6, 7.0));
+		wisp = smoothstep(0.55, 0.78, w) * smoothstep(0.08, 0.3, h) * (1.0 - smoothstep(0.65, 0.95, h)) * cloud_amount * 0.4;
+		col = mix(col, lit + sun_color * sunward * 0.2, wisp / max(cover + wisp, 0.001));
+	}
 	return vec4(col, clamp(cover + wisp, 0.0, 1.0));
 }
-
 void sky() {
 	vec3 d = EYEDIR;
 	float h = d.y;
 	vec3 sdir = LIGHT0_ENABLED ? LIGHT0_DIRECTION : vec3(0.0, 1.0, 0.0);
-	{
-		// Degradado atmosférico: cenit profundo, horizonte claro y una franja de bruma.
-		vec3 col = mix(horizon_color, top_color, pow(clamp(h, 0.0, 1.0), 0.5));
-		col = mix(col, ground_color, smoothstep(0.0, -0.18, h));
-		col = mix(col, horizon_color * 1.1, exp(-abs(h) * 20.0) * 0.5);
-		if (LIGHT0_ENABLED) {
-			float s = max(dot(d, sdir), 0.0);
-			// Dispersión: halo amplio teñido por el sol, más fuerte cerca del horizonte.
-			float low = 1.0 - clamp(h * 2.0, 0.0, 1.0);
-			col += sun_color * (pow(s, 5.0) * (0.12 + 0.2 * low) + pow(s, 48.0) * 0.5 + pow(s, 900.0) * 3.0);
-			// Disco solar.
-			col = mix(col, sun_color * 7.0, smoothstep(0.99955, 0.9998, s));
-		}
-		if (!AT_CUBEMAP_PASS) {
-			float up = smoothstep(0.0, 0.35, h);
-			// Nebulosa: dos tonos mezclados por ruido, en una franja diagonal del cielo.
+	float up = smoothstep(0.0, 0.35, h);
+	// Degradado atmosférico: cenit profundo, horizonte claro y una franja de bruma.
+	vec3 col = mix(horizon_color, top_color, pow(clamp(h, 0.0, 1.0), 0.5));
+	col = mix(col, ground_color, smoothstep(0.0, -0.18, h));
+	col = mix(col, horizon_color * 1.1, exp(-abs(h) * 20.0) * 0.5);
+	if (LIGHT0_ENABLED) {
+		float s = max(dot(d, sdir), 0.0);
+		// Dispersión: halo amplio teñido por el sol, más fuerte cerca del horizonte.
+		float low = 1.0 - clamp(h * 2.0, 0.0, 1.0);
+		col += sun_color * (pow(s, 5.0) * (0.12 + 0.2 * low) + pow(s, 48.0) * 0.5 + pow(s, 900.0) * 3.0);
+		// Disco solar.
+		col = mix(col, sun_color * 7.0, smoothstep(0.99955, 0.9998, s));
+	}
+	if (!AT_CUBEMAP_PASS && up > 0.0) {
+		// Nebulosa: dos tonos mezclados por ruido, en una franja diagonal del cielo
+		// (el ruido solo se calcula dentro de la franja).
+		float band = exp(-pow(dot(d, normalize(vec3(0.35, 0.55, 0.75))) * 2.4, 2.0));
+		if (band * nebula_amount > 0.02) {
 			vec3 q = d * 2.6;
 			float n = noise(q) * 0.55 + noise(q * 2.1 + 3.0) * 0.3 + noise(q * 4.3 + 7.0) * 0.15;
-			float band = exp(-pow(dot(d, normalize(vec3(0.35, 0.55, 0.75))) * 2.4, 2.0));
 			float neb = smoothstep(0.42, 0.85, n) * band * up;
 			col += mix(nebula_a, nebula_b, noise(q * 1.7 + 11.0)) * neb * nebula_amount;
-			// Estrellas: una por celda, con brillo y tamaño variables.
-			vec3 p = d * 260.0;
-			vec3 cell = floor(p);
-			float r = hash(cell);
-			if (r > 0.965) {
-				vec3 center = cell + 0.5 + (vec3(hash(cell + 1.7), hash(cell + 4.1), hash(cell + 8.3)) - 0.5) * 0.6;
-				float dist = length(p - center);
-				float star = smoothstep(0.26, 0.0, dist) * (0.4 + 0.6 * hash(cell + 2.9));
-				col += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.9, 0.7), hash(cell + 5.5)) * star * star_amount * 2.2 * up;
+		}
+		// Estrellas: una por celda, con brillo y tamaño variables.
+		vec3 p = d * 260.0;
+		vec3 cell = floor(p);
+		float r = hash(cell);
+		if (r > 0.965) {
+			vec3 center = cell + 0.5 + (vec3(hash(cell + 1.7), hash(cell + 4.1), hash(cell + 8.3)) - 0.5) * 0.6;
+			float dist = length(p - center);
+			float star = smoothstep(0.26, 0.0, dist) * (0.4 + 0.6 * hash(cell + 2.9));
+			col += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.9, 0.7), hash(cell + 5.5)) * star * star_amount * 2.2 * up;
+		}
+		// Estrellas fugaces: una cabeza brillante con estela, cruzando en diagonal.
+		if (star_amount > 0.25) {
+			float az = atan(d.z, d.x);
+			float el = asin(clamp(d.y, -1.0, 1.0));
+			for (int m = 0; m < 2; m++) {
+				float sd = float(m) * 17.37;
+				float cyc = TIME * 0.22 + sd;
+				float k = floor(cyc);
+				float life = fract(cyc);
+				float baz = hash(vec3(k, sd, 1.0)) * 6.2831853;
+				float decl = 1.25 - life * 1.7;  // la elevación de la cabeza va cayendo
+				float daz = abs(az - baz);
+				daz = min(daz, 6.2831853 - daz);
+				float across = exp(-daz * daz * 90.0);
+				float along = el - decl;
+				float head = across * exp(-max(along, 0.0) * max(along, 0.0) * 120.0);
+				float tail = across * smoothstep(-0.32, 0.0, along) * (1.0 - smoothstep(0.0, 0.03, along));
+				float win = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.6, 1.0, life));
+				col += vec3(0.85, 0.92, 1.0) * (head * 1.6 + tail * 0.8) * win * star_amount * up;
 			}
-			// Estrellas fugaces: una cabeza brillante con estela, cruzando en diagonal.
-			if (star_amount > 0.25 && up > 0.0) {
-				float az = atan(d.z, d.x);
-				float el = asin(clamp(d.y, -1.0, 1.0));
-				for (int m = 0; m < 2; m++) {
-					float sd = float(m) * 17.37;
-					float cyc = TIME * 0.22 + sd;
-					float k = floor(cyc);
-					float life = fract(cyc);
-					float baz = hash(vec3(k, sd, 1.0)) * 6.2831853;
-					float decl = 1.25 - life * 1.7;  // la elevación de la cabeza va cayendo
-					float daz = abs(az - baz);
-					daz = min(daz, 6.2831853 - daz);
-					float across = exp(-daz * daz * 90.0);
-					float along = el - decl;
-					float head = across * exp(-max(along, 0.0) * max(along, 0.0) * 120.0);
-					float tail = across * smoothstep(-0.32, 0.0, along) * (1.0 - smoothstep(0.0, 0.03, along));
-					float win = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.6, 1.0, life));
-					col += vec3(0.85, 0.92, 1.0) * (head * 1.6 + tail * 0.8) * win * star_amount * up;
-				}
-			}
-			// Aurora: cortinas verticales onduladas, tenues, hacia un lado del cielo.
-			if (aurora_amount > 0.0 && h > 0.02) {
-				vec2 ad = d.xz / (h + 0.25);
-				float curtain = noise(vec3(ad.x * 0.5 + TIME * 0.02, 0.0, 3.0));
-				float band = 1.0 - smoothstep(0.0, 0.6, abs(ad.y - (curtain - 0.5) * 2.2));
+		}
+		// Aurora: cortinas verticales onduladas, tenues, hacia un lado del cielo.
+		if (aurora_amount > 0.0 && h > 0.03 && h < 0.85) {
+			vec2 ad = d.xz / (h + 0.25);
+			float curtain = noise(vec3(ad.x * 0.5 + TIME * 0.02, 0.0, 3.0));
+			float aband = 1.0 - smoothstep(0.0, 0.6, abs(ad.y - (curtain - 0.5) * 2.2));
+			if (aband > 0.0) {
 				float ripple = noise(vec3(ad.x * 2.2, TIME * 0.18, 5.0));
 				float vgrad = smoothstep(0.03, 0.22, h) * (1.0 - smoothstep(0.45, 0.85, h));
-				float a = band * (0.4 + ripple * 0.9) * vgrad;
+				float a = aband * (0.4 + ripple * 0.9) * vgrad;
 				col += mix(aurora_color_a, aurora_color_b, ripple) * a * aurora_amount * up;
 			}
 		}
-		// Las nubes van encima de estrellas y nebulosa.
-		vec4 c = clouds(d, sdir, LIGHT0_ENABLED);
-		col = mix(col, c.rgb, c.a);
-		COLOR = col;
 	}
-}
-"""
+	// Las nubes van encima de estrellas y nebulosa.
+	vec4 c = clouds(d, sdir, LIGHT0_ENABLED);
+	col = mix(col, c.rgb, c.a);
+	COLOR = col;
+}"""
 
 const GROUND_SHADER := """
 shader_type spatial;
@@ -186,6 +196,8 @@ uniform float ground_radius = 100000.0;
 uniform float ground_gloss = 0.12;
 // Cicatrices de combate: xy = posición, z = radio, w = intensidad (se borra con el tiempo).
 uniform vec4 scars[12];
+// Cuántas cicatrices hay en uso (el bucle no recorre las vacías).
+uniform int scar_count = 0;
 // Calor de cada cicatriz: rgb = color de la energía, a = brasas al rojo (se enfría).
 uniform vec4 scar_heat[12];
 // Onda de choque que recorre el suelo: xy = centro, z = radio actual, w = fuerza.
@@ -274,7 +286,7 @@ void fragment() {
 	float scorch = 0.0;
 	float lip = 0.0;
 	vec3 heat = vec3(0.0);
-	for (int i = 0; i < 12; i++) {
+	for (int i = 0; i < scar_count; i++) {
 		vec4 s = scars[i];
 		if (s.w <= 0.001) {
 			continue;
@@ -301,7 +313,7 @@ void fragment() {
 
 	// Las runas despiertan bajo los pies de los luchadores y laten al cargar energía.
 	float near = 0.0;
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 3 && rune > 0.001; i++) {  // solo cerca del círculo rúnico
 		if (feet[i].w > 0.0) {
 			near = max(near, 1.0 - smoothstep(1.5, 10.0, length(p - feet[i].xy)));
 		}
@@ -768,6 +780,11 @@ func _update_scars(delta: float) -> void:
 		_scars_dirty = true
 	if _scars_dirty and _ground_material:
 		_scars_dirty = false
+		var used := 0
+		for k in MAX_SCARS:
+			if _scars[k].w > 0.0:
+				used = k + 1
+		_ground_material.set_shader_parameter("scar_count", used)
 		_ground_material.set_shader_parameter("scars", _scars)
 		_ground_material.set_shader_parameter("scar_heat", _scar_heat)
 
@@ -833,6 +850,8 @@ func _build_environment() -> void:
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	# El cielo se anima (TIME): sus reflejos se actualizan repartidos en varios cuadros.
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -1297,7 +1316,13 @@ func _build_arena_ring() -> void:
 	_ring_gem_mat = _crystal_mat.duplicate()
 	# Luces de los cristales: dan vida y color al suelo. Pocas y sin sombras (baratas);
 	# en calidad baja no hay.
-	var lit_pillars := 0 if Graphics.level <= Graphics.Quality.BAJO else (4 if Graphics.level <= Graphics.Quality.MEDIO or Platform.is_mobile() else 8)
+	# Cada luz se calcula en todo el suelo (es una sola malla): 4 bastan en Medio/Alto,
+	# 8 solo en Ultra; en móvil, solo desde Alto.
+	var lit_pillars := 0
+	if Graphics.level >= Graphics.Quality.ULTRA and not Platform.is_mobile():
+		lit_pillars = 8
+	elif Graphics.level >= (Graphics.Quality.ALTO if Platform.is_mobile() else Graphics.Quality.MEDIO):
+		lit_pillars = 4
 	for k in 8:
 		var a := TAU * (k + 0.5) / 8.0
 		var width := 0.8
