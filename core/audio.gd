@@ -64,6 +64,7 @@ var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music_active: AudioStreamPlayer
 var _fade_tween: Tween
+var _web_music := OS.has_feature("web")  # música en modo «muestra» (la toca el navegador)
 var _current_music := &""
 var _wanted_music := &""
 var _thread: Thread
@@ -146,13 +147,22 @@ func play_music(track: StringName) -> void:
 	var incoming := _music_b if _music_active == _music_a else _music_a
 	incoming.stop()
 	_fade_tween = create_tween().set_parallel(true).set_ignore_time_scale(true)
-	_fade_tween.tween_property(outgoing, "volume_db", -60.0, 0.9)
+	if _web_music:
+		outgoing.stop()
+	else:
+		_fade_tween.tween_property(outgoing, "volume_db", -60.0, 0.9)
 	if track != &"":
 		incoming.stream = _music[track]
-		incoming.volume_db = -50.0
-		incoming.play()
-		incoming.stream_paused = not music_enabled
-		_fade_tween.tween_property(incoming, "volume_db", 0.0, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		if _web_music:
+			# Modo «muestra»: el navegador no sigue bien los cambios de volumen continuos;
+			# entra a volumen pleno (el silenciado lo hace el bus).
+			incoming.volume_db = 0.0
+			incoming.play()
+		else:
+			incoming.volume_db = -50.0
+			incoming.play()
+			incoming.stream_paused = not music_enabled
+			_fade_tween.tween_property(incoming, "volume_db", 0.0, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_fade_tween.chain().tween_callback(outgoing.stop)
 	_music_active = incoming
 
@@ -196,6 +206,9 @@ func set_sfx_volume(value: float) -> void:
 
 # --- Buses, volumen y botones -----------------------------------------------------------
 
+## Los buses vienen de res://default_bus_layout.tres. Crearlos aquí en tiempo de ejecución
+## (respaldo) en la web dejaba el grafo del navegador conectado en círculo y la música en
+## modo «muestra» salía muda.
 func _setup_buses() -> void:
 	for bus_name in [&"Music", &"SFX"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
@@ -225,14 +238,17 @@ func _apply_volumes() -> void:
 		AudioServer.set_bus_mute(idx, v <= 0.001 or not on)
 	# Pausa real de la música (reanuda donde iba, no desde el principio).
 	for player in [_music_a, _music_b]:
-		if player != null:
+		if player != null and not _web_music:
 			player.stream_paused = not music_enabled
 
 
 func _make_music_player() -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.bus = &"Music"
-	p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	# Web: la música la reproduce el propio navegador (modo «muestra», PCM sin comprimir).
+	# En modo flujo la mezcla el motor en el hilo del juego y, cada vez que un fotograma
+	# tarda, el audio se queda sin datos: tirones y chasquidos. Fuera de la web da igual.
+	p.playback_type = AudioServer.PLAYBACK_TYPE_SAMPLE if _web_music else AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(p)
 	return p
 
@@ -568,100 +584,120 @@ func _build_sfx(sound: StringName, variant := 0) -> Synth:
 	return s
 
 
-## Tema de menú: tranquilo y épico (pad suave, arpegio, bajo profundo y campanas).
+## Tema de menú «Horizonte»: sereno y amplio en re menor (Rem–Sib–Fa–Do). Solo ondas
+## suaves (senos y triángulos filtrados), notas que entran y se apagan despacio, sin ecos
+## ni ruido: suena limpio también en altavoces de teléfono.
 func _render_menu() -> Synth:
-	var beat := 60.0 / 80.0
+	var beat := 60.0 / 72.0
 	var bars := 8
 	var s := Synth.new(bars * 4 * beat, RATE, true, _cancel)
 	s.fk = 22050.0 / RATE
 	s.smooth = true
-	var roots := [45, 41, 48, 43, 45, 41, 43, 40]
-	var chords := [[57, 60, 64, 71], [53, 57, 60, 67], [55, 60, 64, 67], [55, 59, 62, 69],
-		[57, 60, 64, 71], [53, 57, 60, 69], [55, 59, 62, 67], [56, 59, 64, 71]]
+	var roots := [38, 34, 41, 36, 38, 34, 41, 36]
+	var chords := [[62, 65, 69], [58, 62, 65], [60, 65, 69], [60, 64, 67],
+		[62, 65, 69], [58, 62, 65], [60, 65, 69], [60, 64, 67]]
 	for bar in bars:
 		var t0 := bar * 4 * beat
 		var chord: Array = chords[bar]
-		for m in chord.slice(0, 3):
-			s.tone(t0, 4.4 * beat, _hz(m), _hz(m), 0.05, 3, 0.9, 5.0, 0.004, 0.25)
-		s.tone(t0, 4.2 * beat, _hz(roots[bar]), _hz(roots[bar]), 0.2, 0, 0.3, 4.0)
-		var order := [0, 1, 2, 3, 2, 1, 3, 2]
+		# Colchón: cada nota en dos triángulos apenas desafinados (coro cálido).
+		for m in chord:
+			var f := _hz(float(m))
+			s.tone(t0, 4.6 * beat, f * 1.002, f * 1.002, 0.03, 3, 1.1, 1.0e6, 0.0, 0.3)
+			s.tone(t0, 4.6 * beat, f * 0.998, f * 0.998, 0.03, 3, 1.3, 1.0e6, 0.0, 0.3)
+		# Bajo: seno profundo con la octava muy suave encima.
+		var root := _hz(float(roots[bar]) + 12.0)
+		s.tone(t0, 4.3 * beat, root, root, 0.2, 0, 0.12, 6.0)
+		s.tone(t0, 4.3 * beat, root * 2.0, root * 2.0, 0.04, 0, 0.12, 6.0)
+		# Arpegio de campanitas (seno + armónico breve), suave y en corcheas.
+		var order := [0, 1, 2, 1, 0, 1, 2, 1]
 		for e in 8:
-			var m: float = float(chord[order[e]]) + 12.0
-			s.tone(t0 + e * beat * 0.5, 0.6, _hz(m), _hz(m), 0.06, 0, 0.004, 0.22)
-			s.tone(t0 + e * beat * 0.5, 0.3, _hz(m) * 2.0, _hz(m) * 2.0, 0.012, 0, 0.002, 0.08)
-		if bar % 2 == 0:
-			var bell := _hz(float(chord[3]) + 12.0)
-			s.tone(t0 + 2.0 * beat, 1.6, bell, bell, 0.03, 0, 0.002, 0.7)
-			s.tone(t0 + 2.0 * beat, 1.0, bell * 2.76, bell * 2.76, 0.01, 0, 0.002, 0.3)
+			var f2 := _hz(float(chord[order[e]]) + 12.0)
+			var amp := 0.05 if e % 2 == 0 else 0.035
+			s.tone(t0 + e * beat * 0.5, 0.9, f2, f2, amp, 0, 0.006, 0.4)
+			s.tone(t0 + e * beat * 0.5, 0.25, f2 * 2.0, f2 * 2.0, amp * 0.18, 0, 0.004, 0.08)
+	# Melodía en la segunda mitad: seno con un vibrato leve.
+	var melody := [
+		[4, 0.0, 74, 2.0], [4, 2.0, 77, 1.0], [4, 3.0, 76, 1.0],
+		[5, 0.0, 74, 2.0], [5, 2.0, 70, 2.0],
+		[6, 0.0, 72, 1.5], [6, 1.5, 69, 0.5], [6, 2.0, 72, 1.0], [6, 3.0, 77, 1.0],
+		[7, 0.0, 76, 3.0], [7, 3.0, 72, 1.0],
+	]
+	for n in melody:
+		var t: float = (int(n[0]) * 4 + float(n[1])) * beat
+		var f3 := _hz(float(n[2]))
+		var length: float = float(n[3]) * beat
+		s.tone(t, length * 1.1, f3, f3, 0.08, 0, 0.05, length * 2.5, 0.003)
+		s.tone(t, length * 1.1, f3 * 2.0, f3 * 2.0, 0.012, 0, 0.05, length)
 	s.widen()
 	return s
 
 
-## Tema de combate: rápido y heroico (batería, bajo pulsante, pad y melodía principal).
+## Tema de combate «Ímpetu»: enérgico en la menor (Lam–Fa–Do–Sol) a 128 pulsos: bombo a
+## negras, palmada en 2 y 4, bajo en corcheas, colchón y melodía heroica. Ondas filtradas
+## y percusión con caídas suaves: con fuerza pero sin chasquidos ni siseos.
 func _render_battle() -> Synth:
-	var beat := 60.0 / 140.0
+	var beat := 60.0 / 128.0
 	var bars := 8
 	var s := Synth.new(bars * 4 * beat, RATE, true, _cancel)
 	s.fk = 22050.0 / RATE
 	s.smooth = true
-	var roots := [45, 41, 48, 43, 45, 41, 43, 40]
-	var chords := [[57, 60, 64],[53, 57, 60], [55, 60, 64], [55, 59, 62],
-		[57, 60, 64], [53, 57, 60], [55, 59, 62], [56, 59, 64]]
+	var roots := [45, 41, 48, 43, 45, 41, 48, 43]
+	var chords := [[57, 60, 64], [57, 60, 65], [55, 60, 64], [55, 59, 62],
+		[57, 60, 64], [57, 60, 65], [55, 60, 64], [55, 59, 62]]
 	for bar in bars:
 		var t0 := bar * 4 * beat
 		for m in chords[bar]:
-			s.tone(t0, 4.5 * beat, _hz(m), _hz(m), 0.035, 2, 0.06, 6.0, 0.004, 0.15)
+			var f := _hz(float(m))
+			s.tone(t0, 4.4 * beat, f * 1.003, f * 1.003, 0.022, 2, 0.15, 1.0e6, 0.0, 0.12)
+			s.tone(t0, 4.4 * beat, f * 0.997, f * 0.997, 0.022, 3, 0.15, 1.0e6, 0.0, 0.3)
 		var root: int = roots[bar]
 		for e in 8:
-			var m := root + (12 if e % 4 == 3 else 0)
-			s.tone(t0 + e * beat * 0.5, beat * 0.45, _hz(m), _hz(m), 0.22, 1, 0.003, 0.12, 0.0, 0.12)
+			var m := root + (12 if e % 2 == 1 else 0)
+			var fb := _hz(float(m))
+			s.tone(t0 + e * beat * 0.5, beat * 0.48, fb, fb, 0.12, 2, 0.004, 0.16, 0.0, 0.1)
+			s.tone(t0 + e * beat * 0.5, beat * 0.48, fb * 0.5, fb * 0.5, 0.1, 0, 0.004, 0.2)
 		for b in 4:
 			var tb := t0 + b * beat
-			if b == 0 or b == 2:
-				_kick(s, tb)
-			else:
+			_kick(s, tb)
+			if b == 1 or b == 3:
 				_snare(s, tb, 1.0)
-			_hat(s, tb, 0.6)
 			_hat(s, tb + beat * 0.5, 1.0)
-		if bar % 2 == 1:
-			_kick(s, t0 + 2.5 * beat)
 		if bar == 7:
-			for k in 4:
-				_snare(s, t0 + 3.0 * beat + k * beat * 0.25, 0.5 + k * 0.15)
-	# Melodía: [compás, pulso, nota MIDI, duración en pulsos]
+			for k in 3:
+				_snare(s, t0 + 3.25 * beat + k * beat * 0.25, 0.45 + k * 0.15)
 	var melody := [
-		[0, 0.0, 69, 1.0], [0, 1.0, 72, 0.5], [0, 1.5, 76, 0.5], [0, 2.0, 74, 1.0], [0, 3.0, 72, 1.0],
-		[1, 0.0, 72, 1.5], [1, 1.5, 69, 0.5], [1, 2.0, 65, 1.0], [1, 3.0, 69, 1.0],
-		[2, 0.0, 67, 1.0], [2, 1.0, 72, 1.0], [2, 2.0, 76, 1.0], [2, 3.0, 79, 1.0],
+		[0, 0.0, 76, 1.0], [0, 1.0, 72, 0.5], [0, 1.5, 74, 0.5], [0, 2.0, 76, 1.5], [0, 3.5, 79, 0.5],
+		[1, 0.0, 77, 1.0], [1, 1.0, 76, 0.5], [1, 1.5, 74, 0.5], [1, 2.0, 72, 2.0],
+		[2, 0.0, 72, 1.0], [2, 1.0, 74, 0.5], [2, 1.5, 76, 0.5], [2, 2.0, 79, 1.0], [2, 3.0, 76, 1.0],
 		[3, 0.0, 74, 1.5], [3, 1.5, 71, 0.5], [3, 2.0, 67, 2.0],
-		[4, 0.0, 81, 1.0], [4, 1.0, 79, 0.5], [4, 1.5, 76, 0.5], [4, 2.0, 77, 1.0], [4, 3.0, 76, 1.0],
-		[5, 0.0, 72, 1.0], [5, 1.0, 77, 1.0], [5, 2.0, 76, 1.0], [5, 3.0, 72, 1.0],
-		[6, 0.0, 74, 1.0], [6, 1.0, 71, 1.0], [6, 2.0, 74, 1.0], [6, 3.0, 79, 1.0],
-		[7, 0.0, 76, 1.0], [7, 1.0, 71, 1.0], [7, 2.0, 68, 1.0], [7, 3.0, 76, 1.0],
+		[4, 0.0, 81, 1.0], [4, 1.0, 79, 0.5], [4, 1.5, 76, 0.5], [4, 2.0, 79, 1.0], [4, 3.0, 81, 1.0],
+		[5, 0.0, 84, 1.0], [5, 1.0, 81, 1.0], [5, 2.0, 77, 1.0], [5, 3.0, 81, 1.0],
+		[6, 0.0, 79, 1.5], [6, 1.5, 76, 0.5], [6, 2.0, 72, 1.0], [6, 3.0, 76, 1.0],
+		[7, 0.0, 74, 1.0], [7, 1.0, 79, 1.0], [7, 2.0, 83, 1.0], [7, 3.0, 74, 1.0],
 	]
 	for n in melody:
 		var t: float = (int(n[0]) * 4 + float(n[1])) * beat
-		var f := _hz(float(n[2]))
+		var f2 := _hz(float(n[2]))
 		var length: float = float(n[3]) * beat
-		s.tone(t, length * 0.95, f, f, 0.1, 1, 0.01, length * 2.0, 0.006, 0.35)
-		s.tone(t, length * 0.95, f * 0.5, f * 0.5, 0.04, 3, 0.01, length * 2.0)
+		s.tone(t, length, f2, f2, 0.075, 3, 0.012, length * 3.0, 0.003, 0.5)
+		s.tone(t, length, f2 * 0.5, f2 * 0.5, 0.04, 0, 0.012, length * 3.0)
+		s.tone(t, length, f2 * 1.004, f2 * 1.004, 0.02, 2, 0.02, length * 2.0, 0.0, 0.15)
 	s.widen()
 	return s
 
 
 func _kick(s: Synth, t: float) -> void:
-	s.tone(t, 0.32, 140.0, 42.0, 0.9, 0, 0.001, 0.1)
-	s.noise(t, 0.015, 0.25, 0.0005, 0.004, 0.8, 0.8)
+	s.tone(t, 0.3, 110.0, 45.0, 0.6, 0, 0.002, 0.12)
 
 
 func _snare(s: Synth, t: float, amp: float) -> void:
-	s.noise(t, 0.2, 0.45 * amp, 0.001, 0.055, 0.7, 0.45, 0.08)
-	s.tone(t, 0.1, 230.0, 180.0, 0.25 * amp, 3, 0.001, 0.04)
+	s.noise(t, 0.16, 0.16 * amp, 0.002, 0.05, 0.6, 0.4, 0.12)
+	s.tone(t, 0.12, 200.0, 170.0, 0.1 * amp, 0, 0.002, 0.05)
 
 
 func _hat(s: Synth, t: float, amp: float) -> void:
-	# Paso bajo ~8 kHz (1.4 × fk = 0.7): sin el siseo agudo y áspero de ruido blanco.
-	s.noise(t, 0.05, 0.07 * amp, 0.0005, 0.012, 1.4, 1.4, 0.55)
+	# Paso bajo ~6 kHz y paso alto: un «tss» corto y redondo, nunca un siseo.
+	s.noise(t, 0.05, 0.035 * amp, 0.002, 0.014, 1.0, 1.0, 0.5)
 
 
 ## Sintetizador mínimo: mezcla osciladores, FM y ruido en un búfer mono; la
