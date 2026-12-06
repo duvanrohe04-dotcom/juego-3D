@@ -156,7 +156,9 @@ func play_music(track: StringName) -> void:
 		if _web_music:
 			# Modo «muestra»: el navegador no sigue bien los cambios de volumen continuos;
 			# entra a volumen pleno (el silenciado lo hace el bus).
-			incoming.volume_db = 0.0
+			# -5 dB: música + efectos (limitados a -6.5 dB) nunca pasan del máximo del navegador
+			# (medido: con -4 dB el peor pico de una ráfaga de explosiones quedó en 0.987).
+			incoming.volume_db = -5.0
 			incoming.play()
 		else:
 			incoming.volume_db = -50.0
@@ -224,6 +226,14 @@ func _setup_buses() -> void:
 				limiter.soft_clip_db = 0.0
 				limiter.ceiling_db = -1.0
 			AudioServer.add_bus_effect(idx, limiter)
+	# Salida general con limitador de verdad (res://default_bus_layout.tres): antes, una
+	# explosión con varios golpes a la vez sumaba más del máximo y la tarjeta de sonido
+	# recortaba la onda = chasquidos. En la web la música la suma el navegador aparte (no
+	# pasa por este limitador), así que los efectos dejan sitio a la música.
+	if _web_music and AudioServer.get_bus_effect_count(0) > 0:
+		var master := AudioServer.get_bus_effect(0, 0) as AudioEffectHardLimiter
+		if master:
+			master.ceiling_db = -6.5
 	_apply_volumes()
 
 

@@ -22,6 +22,10 @@ config/icon="res://icon.svg"
 config/quit_on_go_back=false
 config/version="0"
 
+[audio]
+
+driver/output_latency.web=100
+
 [autoload]
 
 InputSetup="*res://core/input_setup.gd"
