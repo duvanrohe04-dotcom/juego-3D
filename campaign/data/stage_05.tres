@@ -1,25 +1,25 @@
 [gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
-[ext_resource type="Resource" path="res://characters/data/enemies/ozrik.tres" id="2"]
-[ext_resource type="Resource" path="res://worlds/data/scarlet_crater.tres" id="3"]
+[ext_resource type="Resource" path="res://characters/data/heroes/lyra.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/cobalt_plains.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
-display_name = "Corazón del Volcán"
-description = "JEFE DEL CAPÍTULO 1. Ozrik se alimenta del sol rojo. A media vida entra en furia: se transforma y no vuelve atrás."
+display_name = "Orbes del Amanecer"
+description = "Aparecen orbes de poder por la arena: tócalos para recuperar vida y ki antes que Lyra."
 rival = ExtResource("2")
 world = ExtResource("3")
-is_boss = true
-stars = 3
-aggression = 0.62
-think_min = 0.24
-think_max = 0.46
-clash_mash_rate = 6.0
-health_mult = 1.25
-damage_mult = 1.1
-reflex = 0.12
-boss_phases = 1
+is_boss = false
+stars = 1
+aggression = 0.351
+think_min = 0.467
+think_max = 0.799
+clash_mash_rate = 3.612
+health_mult = 0.872
+damage_mult = 0.765
+reflex = 0.086
+boss_phases = 0
 start_transformed = false
 regen = 0.0
 armor = 0.0
@@ -27,4 +27,8 @@ super_armor = false
 hazard = 0
 hazard_interval = 6.0
 mirror_match = false
-xp_reward = 250
+power_orbs = true
+turrets = 0
+time_limit = 0.0
+ki_drain = 0.0
+xp_reward = 150

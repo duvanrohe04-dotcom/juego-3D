@@ -1,30 +1,34 @@
 [gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
-[ext_resource type="Resource" path="res://characters/data/heroes/brann.tres" id="2"]
-[ext_resource type="Resource" path="res://worlds/data/jade_jungle.tres" id="3"]
+[ext_resource type="Resource" path="res://characters/data/enemies/tallis.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/frost_glacier.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
-display_name = "Muro Inquebrantable"
-description = "Brann con coraza, superarmadura y regeneración. Golpea fuerte y no le des respiro."
+display_name = "El Golem de Cuarzo"
+description = "Tallis es enorme y blindado, y dos torretas lo protegen. Destrúyelas primero."
 rival = ExtResource("2")
 world = ExtResource("3")
 is_boss = false
-stars = 5
-aggression = 0.82
-think_min = 0.15
-think_max = 0.3
-clash_mash_rate = 8.5
-health_mult = 1.6
-damage_mult = 1.3
-reflex = 0.5
+stars = 2
+aggression = 0.49
+think_min = 0.378
+think_max = 0.66
+clash_mash_rate = 5.296
+health_mult = 1.209
+damage_mult = 0.945
+reflex = 0.283
 boss_phases = 0
 start_transformed = false
-regen = 5.0
-armor = 0.3
-super_armor = true
+regen = 0.0
+armor = 0.2
+super_armor = false
 hazard = 0
 hazard_interval = 6.0
 mirror_match = false
-xp_reward = 420
+power_orbs = false
+turrets = 2
+time_limit = 0.0
+ki_drain = 0.0
+xp_reward = 360

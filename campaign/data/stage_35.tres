@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/enemies/malvek.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/void_abyss.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "La Sombra del Emperador"
+description = "Malvek se presenta con pulsos del vacío y un aura que te roba el ki."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 4
+aggression = 0.73
+think_min = 0.222
+think_max = 0.42
+clash_mash_rate = 8.204
+health_mult = 1.791
+damage_mult = 1.255
+reflex = 0.59
+boss_phases = 0
+start_transformed = false
+regen = 0.0
+armor = 0.0
+super_armor = false
+hazard = 3
+hazard_interval = 8.0
+mirror_match = false
+power_orbs = false
+turrets = 0
+time_limit = 0.0
+ki_drain = 2.0
+xp_reward = 700

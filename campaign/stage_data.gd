@@ -40,18 +40,28 @@ extends Resource
 @export_range(0.0, 0.6) var armor := 0.0
 ## Los golpes ligeros no lo interrumpen.
 @export var super_armor := false
-## Peligro del escenario: golpea a los dos luchadores (avisa antes con una marca).
-@export_enum("Ninguno", "Lluvia de meteoritos", "Tormenta de rayos") var hazard := 0
+## Peligro del escenario: golpea a los dos luchadores (avisa antes).
+## Meteoritos y rayos marcan el suelo; el pulso es un anillo que sale del centro
+## de la arena y solo se esquiva volando o saltando por encima.
+@export_enum("Ninguno", "Lluvia de meteoritos", "Tormenta de rayos", "Pulso del vacío") var hazard := 0
 ## Segundos entre peligros.
 @export var hazard_interval := 6.0
 ## El rival es tu propio luchador, en versión sombría.
 @export var mirror_match := false
+## Orbes de poder: aparecen por la arena y curan vida y ki a quien los toque.
+@export var power_orbs := false
+## Torretas de cristal que disparan ráfagas al jugador. Tócalas para destruirlas.
+@export_range(0, 4) var turrets := 0
+## Contrarreloj: segundos para ganar (0 = sin límite). Si se acaba, pierdes.
+@export var time_limit := 0.0
+## Aura opresiva: ki que pierde el jugador por segundo.
+@export var ki_drain := 0.0
 
 @export_group("Recompensa")
 @export var xp_reward := 100
 
 
-const HAZARD_NAMES := ["", "Lluvia de meteoritos", "Tormenta de rayos"]
+const HAZARD_NAMES := ["", "Lluvia de meteoritos", "Tormenta de rayos", "Pulso del vacío"]
 
 
 ## Lista corta de las dinámicas del nivel, para mostrarlas en la interfaz.
@@ -71,6 +81,14 @@ func dynamics() -> Array[String]:
 		list.append(HAZARD_NAMES[hazard])
 	if mirror_match:
 		list.append("Combate contra tu reflejo")
+	if turrets > 0:
+		list.append("%d torreta%s de cristal" % [turrets, "s" if turrets > 1 else ""])
+	if time_limit > 0.0:
+		list.append("Contrarreloj: %d s" % roundi(time_limit))
+	if ki_drain > 0.0:
+		list.append("Aura opresiva (drena tu ki)")
+	if power_orbs:
+		list.append("Orbes de poder")
 	return list
 
 

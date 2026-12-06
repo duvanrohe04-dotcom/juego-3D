@@ -565,6 +565,14 @@ func receive_hit(amount: float, knockback: Vector3, attacker: Fighter, launch: b
 		GameEvents.hit_stop.emit(0.025)
 
 
+## KO directo (p. ej. cuando se acaba el tiempo en un nivel contrarreloj).
+func force_knock_out() -> void:
+	if state == State.KO:
+		return
+	health = 0.0
+	_knock_out(Vector3.UP * 4.0)
+
+
 func _knock_out(knockback: Vector3) -> void:
 	_set_transformed(false)
 	flying = false

@@ -1,24 +1,24 @@
 [gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
-[ext_resource type="Resource" path="res://characters/data/heroes/lyra.tres" id="2"]
-[ext_resource type="Resource" path="res://worlds/data/jade_jungle.tres" id="3"]
+[ext_resource type="Resource" path="res://characters/data/heroes/sena.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/scarlet_crater.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
-display_name = "Danza en las Ruinas"
-description = "Lyra es puro viento: esquiva tus ráfagas y castiga cuando recargas ki. No bajes la guardia."
+display_name = "Las Torres de Cristal"
+description = "Una torreta de cristal te dispara sin parar. Vuela hasta ella y tócala para destruirla."
 rival = ExtResource("2")
 world = ExtResource("3")
 is_boss = false
-stars = 4
-aggression = 0.7
-think_min = 0.2
-think_max = 0.4
-clash_mash_rate = 7.0
-health_mult = 1.3
-damage_mult = 1.15
-reflex = 0.3
+stars = 1
+aggression = 0.401
+think_min = 0.435
+think_max = 0.749
+clash_mash_rate = 4.224
+health_mult = 0.995
+damage_mult = 0.831
+reflex = 0.16
 boss_phases = 0
 start_transformed = false
 regen = 0.0
@@ -27,4 +27,8 @@ super_armor = false
 hazard = 0
 hazard_interval = 6.0
 mirror_match = false
-xp_reward = 260
+power_orbs = false
+turrets = 1
+time_limit = 0.0
+ki_drain = 0.0
+xp_reward = 230

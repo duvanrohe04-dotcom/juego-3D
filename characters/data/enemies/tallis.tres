@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://characters/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Tallis"
+title = "El Golem de Cuarzo"
+beam_name = "¡PRISMA DEVASTADOR!"
+transform_name = "FORMA DIAMANTE"
+max_health = 1350.0
+max_ki = 100.0
+ground_speed = 8.0
+fly_speed = 13.5
+dash_speed = 38.0
+melee_damage = 37.0
+heavy_damage = 108.0
+blast_damage = 26.0
+beam_damage = 245.0
+transform_power_mult = 1.42
+transform_speed_mult = 1.18
+body_scale = 1.2
+bulk = 1.25
+hair_style = 0
+armored = true
+cloth = 0
+cloth_color = Color(0.9, 0.5, 0.85, 1)
+victory_pose = 2
+skin_color = Color(0.75, 0.68, 0.85, 1)
+outfit_color = Color(0.35, 0.2, 0.5, 1)
+undersuit_color = Color(0.1, 0.06, 0.14, 1)
+accent_color = Color(1, 0.6, 0.9, 1)
+hair_color = Color(0.95, 0.7, 0.95, 1)
+hair_transformed_color = Color(0.7, 1, 1, 1)
+eye_color = Color(1, 0.5, 0.9, 1)
+eye_transformed_color = Color(0.7, 1, 1, 1)
+aura_color = Color(1, 0.6, 0.95, 1)
+aura_transformed_color = Color(0.7, 1, 1, 1)
+ki_color = Color(1, 0.55, 0.95, 1)

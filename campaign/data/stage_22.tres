@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/enemies/rook.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/scarlet_crater.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Asedio Bajo el Fuego"
+description = "Rook blindado bajo una lluvia de meteoritos. Atráelo hacia las marcas."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 3
+aggression = 0.566
+think_min = 0.329
+think_max = 0.584
+clash_mash_rate = 6.214
+health_mult = 1.393
+damage_mult = 1.043
+reflex = 0.383
+boss_phases = 0
+start_transformed = false
+regen = 0.0
+armor = 0.25
+super_armor = true
+hazard = 1
+hazard_interval = 6.0
+mirror_match = false
+power_orbs = false
+turrets = 0
+time_limit = 0.0
+ki_drain = 0.0
+xp_reward = 470

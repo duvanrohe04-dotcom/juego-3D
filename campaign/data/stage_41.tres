@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/enemies/vesper.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/star_nebula.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Filo de las Estrellas"
+description = "Vesper transformada, rayos y dos torretas en el borde del universo."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 5
+aggression = 0.806
+think_min = 0.173
+think_max = 0.344
+clash_mash_rate = 9.122
+health_mult = 1.974
+damage_mult = 1.353
+reflex = 0.683
+boss_phases = 0
+start_transformed = true
+regen = 0.0
+armor = 0.0
+super_armor = false
+hazard = 2
+hazard_interval = 6.0
+mirror_match = false
+power_orbs = false
+turrets = 2
+time_limit = 0.0
+ki_drain = 0.0
+xp_reward = 810

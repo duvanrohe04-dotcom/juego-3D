@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/enemies/zerka.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/celestial_sanctum.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Cero Absoluto"
+description = "ÉLITE. Zerka transformada, regenerando y con fase de furia entre pulsos del vacío."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 5
+aggression = 0.895
+think_min = 0.116
+think_max = 0.255
+clash_mash_rate = 10.194
+health_mult = 2.189
+damage_mult = 1.467
+reflex = 0.79
+boss_phases = 1
+start_transformed = true
+regen = 5.0
+armor = 0.0
+super_armor = false
+hazard = 3
+hazard_interval = 7.0
+mirror_match = false
+power_orbs = false
+turrets = 0
+time_limit = 0.0
+ki_drain = 0.0
+xp_reward = 940

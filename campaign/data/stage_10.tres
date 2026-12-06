@@ -1,30 +1,34 @@
 [gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
-[ext_resource type="Resource" path="res://characters/data/enemies/zerka.tres" id="2"]
-[ext_resource type="Resource" path="res://worlds/data/frost_glacier.tres" id="3"]
+[ext_resource type="Resource" path="res://characters/data/enemies/ozrik.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/scarlet_crater.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
-display_name = "Trono de Escarcha"
-description = "JEFE DEL CAPÍTULO 2. Zerka regenera vida y tiene dos fases de furia, mientras los rayos castigan el glaciar."
+display_name = "Corazón del Volcán"
+description = "JEFE DEL CAPÍTULO 1. Ozrik se alimenta del sol rojo. A media vida entra en furia y no vuelve atrás."
 rival = ExtResource("2")
 world = ExtResource("3")
 is_boss = true
-stars = 4
-aggression = 0.72
-think_min = 0.18
-think_max = 0.38
-clash_mash_rate = 7.5
-health_mult = 1.5
-damage_mult = 1.2
-reflex = 0.3
-boss_phases = 2
+stars = 2
+aggression = 0.444
+think_min = 0.427
+think_max = 0.736
+clash_mash_rate = 4.378
+health_mult = 1.276
+damage_mult = 0.947
+reflex = 0.258
+boss_phases = 1
 start_transformed = false
-regen = 4.0
+regen = 0.0
 armor = 0.0
 super_armor = false
-hazard = 2
-hazard_interval = 8.0
+hazard = 0
+hazard_interval = 6.0
 mirror_match = false
-xp_reward = 380
+power_orbs = true
+turrets = 0
+time_limit = 0.0
+ki_drain = 0.0
+xp_reward = 440

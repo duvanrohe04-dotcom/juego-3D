@@ -1,30 +1,34 @@
 [gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
-[ext_resource type="Resource" path="res://characters/data/enemies/ignar.tres" id="2"]
-[ext_resource type="Resource" path="res://worlds/data/scarlet_crater.tres" id="3"]
+[ext_resource type="Resource" path="res://characters/data/enemies/nyra.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/frost_glacier.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
-display_name = "Corazón del Infierno"
-description = "JEFE DEL CAPÍTULO 3. Ignar, Señor de la Llama Eterna, invoca meteoritos y se enfurece dos veces."
+display_name = "Contra el Reloj Helado"
+description = "CONTRARRELOJ: tienes 100 segundos para derrotar a Nyra o el hielo te atrapará."
 rival = ExtResource("2")
 world = ExtResource("3")
-is_boss = true
-stars = 5
-aggression = 0.82
-think_min = 0.15
-think_max = 0.3
-clash_mash_rate = 8.5
-health_mult = 1.6
-damage_mult = 1.3
-reflex = 0.45
-boss_phases = 2
+is_boss = false
+stars = 2
+aggression = 0.477
+think_min = 0.386
+think_max = 0.673
+clash_mash_rate = 5.143
+health_mult = 1.179
+damage_mult = 0.929
+reflex = 0.266
+boss_phases = 0
 start_transformed = false
 regen = 0.0
-armor = 0.15
+armor = 0.0
 super_armor = false
-hazard = 1
+hazard = 0
 hazard_interval = 6.0
 mirror_match = false
-xp_reward = 520
+power_orbs = false
+turrets = 0
+time_limit = 100.0
+ki_drain = 0.0
+xp_reward = 340

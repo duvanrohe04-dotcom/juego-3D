@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/heroes/kairo.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/celestial_sanctum.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Tu Reflejo Oscuro"
+description = "En el Santuario te espera tu propia sombra: tu mismo luchador, sin piedad."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 4
+aggression = 0.718
+think_min = 0.231
+think_max = 0.432
+clash_mash_rate = 8.051
+health_mult = 1.76
+damage_mult = 1.239
+reflex = 0.575
+boss_phases = 0
+start_transformed = false
+regen = 0.0
+armor = 0.0
+super_armor = false
+hazard = 0
+hazard_interval = 6.0
+mirror_match = true
+power_orbs = false
+turrets = 0
+time_limit = 0.0
+ki_drain = 0.0
+xp_reward = 690

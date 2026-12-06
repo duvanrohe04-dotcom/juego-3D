@@ -3,7 +3,7 @@ extends MenuScreen
 ## elegido. El rival del nivel flota a la derecha con su placa de nombre.
 ## Ganar un nivel abre el siguiente.
 
-const TILE_SIZE := Vector2(196, 194)
+const TILE_SIZE := Vector2(196, 138)
 const COLUMNS := 5
 
 var _selected := 0
@@ -96,7 +96,7 @@ func _chapter_tab(chapter: int) -> Button:
 	var first := chapter * GameSession.CHAPTER_SIZE
 	var unlocked := PlayerProfiles.is_stage_unlocked(first)
 	var done := PlayerProfiles.stages_cleared() >= first + GameSession.CHAPTER_SIZE
-	var text := "CAP. %d · %s" % [chapter + 1, String(GameSession.CHAPTERS[chapter]).to_upper()]
+	var text := "%d · %s" % [chapter + 1, String(GameSession.CHAPTERS[chapter]).to_upper()]
 	var color := UIStyle.SUCCESS if done else (UIStyle.GOLD if unlocked else UIStyle.MUTED)
 	var tab := UIStyle.button(text, color, false, "check" if done else ("map" if unlocked else "lock"))
 	tab.toggle_mode = true
@@ -183,28 +183,30 @@ func _stage_tile(index: int) -> Button:
 		top.add_child(UIStyle.icon("check", UIStyle.SUCCESS, 18))
 
 	if unlocked:
-		var name_label := _tile_label(stage.display_name, 19, UIStyle.TEXT)
-		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var name_label := _tile_label(stage.display_name, 17, UIStyle.TEXT)
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_label.custom_minimum_size.x = 10
 		box.add_child(name_label)
-		box.add_child(_tile_label("vs %s" % rival.display_name, 17, aura.lightened(0.3)))
+		box.add_child(_tile_label("vs %s" % rival.display_name, 15, aura.lightened(0.3)))
 		box.add_child(UIStyle.spacer(false, true))
 		# Abajo: dificultad y estado a la izquierda, emblema del rival a la derecha
 		var bottom := HBoxContainer.new()
 		box.add_child(bottom)
 		var state := VBoxContainer.new()
 		state.size_flags_vertical = Control.SIZE_SHRINK_END
-		state.add_theme_constant_override("separation", 2)
+		state.add_theme_constant_override("separation", 0)
 		bottom.add_child(state)
-		state.add_child(UIStyle.stars(stage.stars, 18))
-		state.add_child(_tile_label("SUPERADO" if done else "DISPONIBLE", 15, UIStyle.SUCCESS if done else UIStyle.CYAN))
+		state.add_child(UIStyle.stars(stage.stars, 15))
+		var tag := "SUPERADO" if done else ("%d DINÁMICAS" % stage.dynamics().size() if stage.has_dynamics() else "DISPONIBLE")
+		state.add_child(_tile_label(tag, 13, UIStyle.SUCCESS if done else (UIStyle.ERROR.lightened(0.25) if stage.has_dynamics() else UIStyle.CYAN)))
 		bottom.add_child(UIStyle.spacer(true, false))
-		bottom.add_child(UIStyle.emblem(rival.display_name.left(1), aura, 52.0))
+		bottom.add_child(UIStyle.emblem(rival.display_name.left(1), aura, 40.0))
 	else:
 		box.add_child(UIStyle.spacer(false, true))
-		var lock_icon := UIStyle.icon("lock", Color(UIStyle.MUTED, 0.55), 40)
+		var lock_icon := UIStyle.icon("lock", Color(UIStyle.MUTED, 0.55), 30)
 		lock_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(lock_icon)
-		var hint := _tile_label("Supera el nivel %d" % index, 16, Color(UIStyle.MUTED, 0.8))
+		var hint := _tile_label("Supera el nivel %d" % index, 14, Color(UIStyle.MUTED, 0.8))
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(hint)
 		box.add_child(UIStyle.spacer(false, true))
