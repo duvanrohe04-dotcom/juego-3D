@@ -5,9 +5,9 @@ extends Control
 ## Convierte el arrastre en las acciones move_* para que PlayerController
 ## no necesite saber si es táctil o teclado.
 
-const RADIUS := 130.0
+const RADIUS := 120.0
 const DEADZONE := 0.18
-const IDLE_CENTER := Vector2(260, -260)  # desde la esquina inferior izquierda
+const IDLE_CENTER := Vector2(250, -215)  # desde la esquina inferior izquierda
 
 var _touch_index := -1
 var _center := Vector2.ZERO
@@ -30,7 +30,7 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	var touch := event as InputEventScreenTouch
 	if touch != null:
-		if touch.pressed and _touch_index == -1 and get_global_rect().has_point(touch.position):
+		if touch.pressed and _touch_index == -1 and is_visible_in_tree() and get_global_rect().has_point(touch.position):
 			_touch_index = touch.index
 			_center = touch.position - global_position
 			_knob = _center

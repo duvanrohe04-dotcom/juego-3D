@@ -43,7 +43,7 @@ func start(beam_a: Beam, beam_b: Beam) -> void:
 	_light.omni_range = 25.0
 	add_child(_light)
 
-	GameEvents.announce.emit("¡CHOQUE DE RAYOS! ¡Pulsa I rápido!", Color(1, 0.9, 0.4))
+	GameEvents.announce.emit("¡CHOQUE DE RAYOS! ¡Toca RAYO rápido!" if Platform.is_touch() else "¡CHOQUE DE RAYOS! ¡Pulsa E rápido!", Color(1, 0.9, 0.4))
 
 
 func _physics_process(delta: float) -> void:

@@ -31,6 +31,16 @@ const TIPS := [
 	"Si dos rayos chocan, pulsa E muy rápido para ganar el choque.",
 	"Mantén el clic izquierdo para cargar un golpe fuerte.",
 ]
+## Los mismos consejos con los botones táctiles.
+const TOUCH_TIPS := [
+	"Mantén BLOQ. ante los golpes fuertes y responde con un combo.",
+	"Toca ESQUIVA justo cuando te ataquen para esquivar.",
+	"Con 50 de ki toca TRANSF.: ganas fuerza y velocidad mientras dure el ki.",
+	"Mantén CARGAR para recargar ki cuando estés lejos del rival.",
+	"Si dos rayos chocan, toca RAYO muy rápido para ganar el choque.",
+	"Mantén GOLPE para lanzar un golpe fuerte.",
+	"El joystick aparece donde apoyes el pulgar izquierdo.",
+]
 
 var _fighters: Array[Fighter] = []
 var _widgets := {}  # Fighter -> {health, ki, tag, trail_wait, shown}
@@ -231,7 +241,7 @@ func _process(delta: float) -> void:
 			if _help_full.visible:
 				_set_help(false)
 	_hint.text = _hint_for(_fighters[0])
-	_hint_row.visible = not _hint.text.is_empty()
+	_hint_row.visible = not _hint.text.is_empty() and not _ko_seen
 
 	_combo_timer -= delta
 	_combo_timer_bar.value = clampf(_combo_timer / COMBO_TIME, 0.0, 1.0)
@@ -385,6 +395,7 @@ func _on_fighter_ko(fighter: Node) -> void:
 	_ko_seen = true
 	_set_paused(false)
 	_prompt_panel.visible = false
+	_hint_row.visible = false  # «¡Ki listo!» ya no tiene sentido con la pelea acabada
 	# La pelea terminó: la guía (y su «Esc pausa») ya no aplica
 	_help_auto_done = true
 	_help_full.visible = false
@@ -587,6 +598,15 @@ func _reward_burst(around: Control) -> void:
 # --- Piezas -----------------------------------------------------------------------
 
 func _control_groups() -> Array:
+	if Platform.is_touch():
+		return [
+			{"title": "MOVERSE", "icon": "user", "color": UIStyle.CYAN, "keys": [
+				["Joystick", "mover"], ["SUBIR", "volar arriba"], ["BAJAR", "volar abajo"], ["ESQUIVA", "dash"]]},
+			{"title": "ATACAR", "icon": "swords", "color": Color(1.0, 0.55, 0.3), "keys": [
+				["GOLPE", "toca: combo · mantén: fuerte"], ["KI", "ráfagas de ki"], ["RAYO", "mantén y suelta"]]},
+			{"title": "ENERGÍA", "icon": "bolt", "color": UIStyle.GOLD, "keys": [
+				["CARGAR", "recargar ki"], ["BLOQ.", "bloquear"], ["TRANSF.", "transformarse"]]},
+		]
 	return [
 		{"title": "MOVERSE", "icon": "user", "color": UIStyle.CYAN, "keys": [
 			["WASD", "mover"], ["Espacio", "subir"], ["Ctrl", "bajar"], ["Shift", "dash · esquivar"]]},
@@ -686,7 +706,8 @@ func _build_pause_menu() -> void:
 	leave.pressed.connect(_leave)
 	left.add_child(leave)
 	left.add_child(UIStyle.spacer(false, true))
-	left.add_child(UIStyle.key_hint("Esc", "volver a la pelea", UIStyle.MUTED, 14))
+	if not Platform.is_touch():
+		left.add_child(UIStyle.key_hint("Esc", "volver a la pelea", UIStyle.MUTED, 14))
 
 	# Derecha: cómo se juega
 	var right := VBoxContainer.new()
@@ -701,7 +722,8 @@ func _build_pause_menu() -> void:
 		shortcuts.add_child(UIStyle.key_hint("Tab", "mundo", UIStyle.MUTED, 14))
 		shortcuts.add_child(UIStyle.key_hint("1 2 3", "luchador", UIStyle.MUTED, 14))
 	shortcuts.add_child(UIStyle.key_hint("H", "guía en pantalla", UIStyle.MUTED, 14))
-	right.add_child(shortcuts)
+	if not Platform.is_touch():  # atajos de teclado: en el móvil no existen
+		right.add_child(shortcuts)
 	var tip_box := PanelContainer.new()
 	var tip_style := UIStyle.shard(Color(UIStyle.GOLD.darkened(0.8), 0.6), Color(UIStyle.GOLD, 0.45), 1, 10)
 	tip_style.border_width_left = 4
@@ -713,7 +735,8 @@ func _build_pause_menu() -> void:
 	var bulb := UIStyle.icon("spark", UIStyle.GOLD, 22)
 	bulb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tip_row.add_child(bulb)
-	var tip := UIStyle.label("Consejo: " + str(TIPS[randi() % TIPS.size()]), 17, Color(1, 0.95, 0.8))
+	var tips: Array = TOUCH_TIPS if Platform.is_touch() else TIPS
+	var tip := UIStyle.label("Consejo: " + str(tips[randi() % tips.size()]), 17, Color(1, 0.95, 0.8))
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.custom_minimum_size.x = 560
 	tip_row.add_child(tip)

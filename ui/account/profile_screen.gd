@@ -231,7 +231,7 @@ func _play_card(accent: Color) -> Control:
 		GameSession.start_free_fight()
 		go(BATTLE_SCENE))
 	column.add_child(free)
-	column.add_child(wrapped(UIStyle.label("Entrena sin presión: cambia de mundo (Tab) o de luchador (1 a 5).", 17, UIStyle.MUTED)))
+	column.add_child(wrapped(UIStyle.label("Entrena sin presión: al acabar puedes cambiar de mundo." if Platform.is_touch() else "Entrena sin presión: cambia de mundo (Tab) o de luchador (1 a 5).", 17, UIStyle.MUTED)))
 	stages.grab_focus.call_deferred()
 	return parts[0]
 

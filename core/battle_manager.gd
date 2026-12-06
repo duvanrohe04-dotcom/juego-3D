@@ -76,15 +76,19 @@ func _on_fighter_ko(fighter: Node) -> void:
 	await get_tree().create_timer(1.6, true, false, true).timeout
 	Engine.time_scale = 1.0
 	_slow_motion = false
+	# En táctil el panel de resultado y los botones grandes de abajo ya lo dicen todo:
+	# este aviso (que nombra teclas) taparía los botones.
+	var touch := Platform.is_touch()
 	if not GameSession.is_stage_mode():
-		GameEvents.prompt.emit("R: revancha  ·  Tab: otro mundo  ·  1-5: otro luchador  ·  Esc: perfil", Color(1, 1, 1))
+		GameEvents.prompt.emit("" if touch else "R: revancha  ·  Tab: otro mundo  ·  1-5: otro luchador  ·  Esc: perfil", Color(1, 1, 1))
 	elif not _player_won:
-		GameEvents.prompt.emit("NIVEL FALLIDO\nR: reintentar  ·  Esc: niveles", Color(1.0, 0.45, 0.4))
+		GameEvents.prompt.emit("" if touch else "NIVEL FALLIDO\nR: reintentar  ·  Esc: niveles", Color(1.0, 0.45, 0.4))
 	elif GameSession.has_next_stage():
-		GameEvents.prompt.emit("¡NIVEL SUPERADO!\nEnter: siguiente nivel  ·  R: repetir  ·  Esc: niveles", Color(0.45, 1.0, 0.55))
+		GameEvents.prompt.emit("" if touch else "¡NIVEL SUPERADO!\nEnter: siguiente nivel  ·  R: repetir  ·  Esc: niveles", Color(0.45, 1.0, 0.55))
 	else:
-		GameEvents.prompt.emit("¡HAS DERROTADO A %s, %s!\nModo Niveles completado  ·  Esc: niveles" % [
-			GameSession.get_stage().rival.display_name.to_upper(), GameSession.get_stage().rival.title.to_upper()], Color(1.0, 0.8, 0.25))
+		GameEvents.prompt.emit("¡HAS DERROTADO A %s, %s!\nModo Niveles completado%s" % [
+			GameSession.get_stage().rival.display_name.to_upper(), GameSession.get_stage().rival.title.to_upper(),
+			"" if touch else "  ·  Esc: niveles"], Color(1.0, 0.8, 0.25))
 
 
 func _on_hit_stop(duration: float) -> void:

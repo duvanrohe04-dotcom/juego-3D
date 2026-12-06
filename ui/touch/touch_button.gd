@@ -39,10 +39,16 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
-		return
 	var touch := event as InputEventScreenTouch
 	if touch == null:
+		return
+	# Soltar el dedo siempre cuenta (aunque el botón esté oculto, p. ej. en pausa):
+	# si no, la acción se quedaría pulsada.
+	if not touch.pressed and touch.index == _touch_index:
+		_touch_index = -1
+		_set_pressed(false)
+		return
+	if not is_visible_in_tree():
 		return
 	if touch.pressed and _touch_index == -1:
 		var center := global_position + size * 0.5
@@ -50,9 +56,6 @@ func _input(event: InputEvent) -> void:
 			_touch_index = touch.index
 			_set_pressed(true)
 			get_viewport().set_input_as_handled()
-	elif not touch.pressed and touch.index == _touch_index:
-		_touch_index = -1
-		_set_pressed(false)
 
 
 func _set_pressed(pressed: bool) -> void:

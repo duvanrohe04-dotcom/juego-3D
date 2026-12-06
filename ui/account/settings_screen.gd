@@ -33,7 +33,7 @@ func _build_screen() -> void:
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 16)
 	outer.add_child(stack)
-	var back := UIStyle.button("Volver al perfil (Esc)", accent, false, "back")
+	var back := UIStyle.button("Volver al perfil" if Platform.is_touch() else "Volver al perfil (Esc)", accent, false, "back")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.custom_minimum_size.x = 300
 	back.pressed.connect(func() -> void: go(PROFILE_SCENE))

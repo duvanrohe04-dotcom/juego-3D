@@ -85,6 +85,24 @@ func _enter_tree() -> void:
 		InputMap.action_add_event(action, event)
 
 
+## En táctil cada toque genera también un clic de ratón «emulado»: si el clic izquierdo
+## sigue siendo GOLPE, mover el joystick o pulsar otro botón hace golpear sin querer.
+## Los controles táctiles desactivan los botones del ratón mientras están activos.
+func set_mouse_actions(enabled: bool) -> void:
+	for action in MOUSE_BUTTONS:
+		if not InputMap.has_action(action):
+			continue
+		for event in InputMap.action_get_events(action):
+			if event is InputEventMouseButton:
+				InputMap.action_erase_event(action, event)
+		if enabled:
+			for button in MOUSE_BUTTONS[action]:
+				var event := InputEventMouseButton.new()
+				event.button_index = button
+				InputMap.action_add_event(action, event)
+		Input.action_release(action)
+
+
 func _ensure_action(action: StringName) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action, 0.25)

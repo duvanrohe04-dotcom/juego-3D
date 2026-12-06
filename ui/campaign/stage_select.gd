@@ -46,7 +46,7 @@ func _build_screen() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 20)
 	left.add_child(header)
-	var back := UIStyle.button("Perfil (Esc)", UIStyle.GOLD, false, "back")
+	var back := UIStyle.button("Perfil" if Platform.is_touch() else "Perfil (Esc)", UIStyle.GOLD, false, "back")
 	back.custom_minimum_size.x = 200
 	back.pressed.connect(func() -> void: go(PROFILE_SCENE))
 	header.add_child(back)

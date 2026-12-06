@@ -45,6 +45,8 @@ func _ready() -> void:
 	hud.setup(player, rival, world)
 
 	add_child(TouchControls.new())  # se muestran solos en móvil o al tocar la pantalla
+	# En un teléfono, HUD y botones más grandes para leerse y pulsarse bien.
+	get_tree().root.content_scale_factor = Platform.ui_scale() if Platform.wants_touch_controls() else 1.0
 
 	var battle := BattleManager.new()
 	battle.name = "BattleManager"
@@ -55,6 +57,14 @@ func _ready() -> void:
 	if "--pause-test" in args:  # abre el menú de pausa a los 3 s (para capturas)
 		await get_tree().create_timer(3.0).timeout
 		GameEvents.pause_requested.emit()
+	if "--ko-test" in args:  # el rival cae a los 3 s: pantalla de resultado (para capturas)
+		await get_tree().create_timer(3.0).timeout
+		rival.force_knock_out()
+
+
+func _exit_tree() -> void:
+	# Los menús están diseñados a escala normal.
+	get_tree().root.content_scale_factor = 1.0
 
 
 ## Mide el rendimiento sin vsync y lo imprime (para pruebas): --bench=segundos

@@ -82,7 +82,16 @@ func apply_global() -> void:
 	# Escala de resolución: las calidades bajas rinden por debajo del nativo; en alta se
 	# respeta el nativo y se puede supermuestrear (resolution_scale > 1) para nitidez 4K.
 	var scale: float = resolution_scale * float([0.75, 0.9, 1.0, 1.0][level])
-	scale = clampf(scale, 0.5, 2.0)
+	if Platform.is_mobile():
+		# Las pantallas de móvil tienen muchísimos píxeles (2400×1080 o más) y la GPU es
+		# modesta: el 3D se dibuja a una altura razonable y se escala (la interfaz sigue nítida).
+		var target_height := float([600, 720, 860, 1000][level])
+		var height := float(DisplayServer.window_get_size().y)  # píxeles reales de la pantalla
+		if height > 0.0:
+			scale = minf(scale, target_height / height)
+		# 60 FPS como tope: suficiente para pelear y ahorra batería y calor.
+		Engine.max_fps = 60
+	scale = clampf(scale, 0.4, 2.0)
 	vp.scaling_3d_scale = scale
 	# FSR1 solo existe en Forward+; en Mobile el escalado usa bilineal (igual de válido).
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if (scale < 0.98 and is_forward_plus()) \
