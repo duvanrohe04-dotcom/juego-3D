@@ -650,8 +650,8 @@ func build(world: WorldData) -> void:
 		func() -> void:
 			if data.floating_islands:
 				_build_floating_islands(),
-		_build_sky_life, _build_weather, _build_motes, _build_events]
-	var names := ["entorno", "sol", "suelo", "anillo", "rocas", "flora", "terreno", "mar de nubes", "astros", "islas", "vida del cielo", "clima", "motas", "sucesos"]
+		_build_sky_life, _build_weather, _build_motes, _build_events, _build_backdrop]
+	var names := ["entorno", "sol", "suelo", "anillo", "rocas", "flora", "terreno", "mar de nubes", "astros", "islas", "vida del cielo", "clima", "motas", "sucesos", "fondo"]
 	for i in steps.size():
 		var s := Time.get_ticks_msec()
 		steps[i].call()
@@ -659,6 +659,13 @@ func build(world: WorldData) -> void:
 			print("BUILD %s: %d ms" % [names[i], Time.get_ticks_msec() - s])
 	if timing:
 		print("BUILD arena total: %d ms" % (Time.get_ticks_msec() - t0))
+
+
+func _build_backdrop() -> void:
+	var backdrop := Backdrop.new()
+	backdrop.name = "Fondo"
+	add_child(backdrop)
+	backdrop.setup(self, data)
 
 
 func _build_events() -> void:
