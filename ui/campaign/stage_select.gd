@@ -3,11 +3,14 @@ extends MenuScreen
 ## elegido. El rival del nivel flota a la derecha con su placa de nombre.
 ## Ganar un nivel abre el siguiente.
 
-const TILE_SIZE := Vector2(246, 194)
-const COLUMNS := 4
+const TILE_SIZE := Vector2(196, 194)
+const COLUMNS := 5
 
 var _selected := 0
+var _chapter := 0
 var _tiles: Array[Button] = []
+var _chapter_tabs: Array[Button] = []
+var _grid: GridContainer
 var _details: VBoxContainer
 var _rival_plate: PanelContainer
 
@@ -63,15 +66,20 @@ func _build_screen() -> void:
 	progress.add_child(count)
 	progress.add_child(UIStyle.bar(cleared, GameSession.STAGES.size(), UIStyle.GOLD, Vector2(220, 8)))
 
-	var grid := GridContainer.new()
-	grid.columns = COLUMNS
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	left.add_child(grid)
-	for i in GameSession.STAGES.size():
-		var tile := _stage_tile(i)
-		_tiles.append(tile)
-		grid.add_child(tile)
+	# Pestañas de capítulo: cada una muestra sus cinco niveles (el último, un jefe).
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	left.add_child(tabs)
+	for c in GameSession.CHAPTERS.size():
+		var tab := _chapter_tab(c)
+		_chapter_tabs.append(tab)
+		tabs.add_child(tab)
+
+	_grid = GridContainer.new()
+	_grid.columns = COLUMNS
+	_grid.add_theme_constant_override("h_separation", 14)
+	_grid.add_theme_constant_override("v_separation", 14)
+	left.add_child(_grid)
 
 	var parts := card("", UIStyle.GOLD)
 	parts[0].size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -79,14 +87,52 @@ func _build_screen() -> void:
 	_details = parts[1]
 
 	# Empieza en el siguiente nivel por jugar (o en el último si ya se completó todo).
-	_select(mini(cleared, GameSession.STAGES.size() - 1))
+	var first := mini(cleared, GameSession.STAGES.size() - 1)
+	_show_chapter(first / GameSession.CHAPTER_SIZE)
+	_select(first)
+
+
+func _chapter_tab(chapter: int) -> Button:
+	var first := chapter * GameSession.CHAPTER_SIZE
+	var unlocked := PlayerProfiles.is_stage_unlocked(first)
+	var done := PlayerProfiles.stages_cleared() >= first + GameSession.CHAPTER_SIZE
+	var text := "CAP. %d · %s" % [chapter + 1, String(GameSession.CHAPTERS[chapter]).to_upper()]
+	var color := UIStyle.SUCCESS if done else (UIStyle.GOLD if unlocked else UIStyle.MUTED)
+	var tab := UIStyle.button(text, color, false, "check" if done else ("map" if unlocked else "lock"))
+	tab.toggle_mode = true
+	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab.disabled = not unlocked
+	tab.pressed.connect(func() -> void:
+		_show_chapter(chapter)
+		_select(clampi(PlayerProfiles.stages_cleared(), first, first + GameSession.CHAPTER_SIZE - 1)))
+	return tab
+
+
+func _show_chapter(chapter: int) -> void:
+	_chapter = chapter
+	for c in _chapter_tabs.size():
+		_chapter_tabs[c].set_pressed_no_signal(c == chapter)
+	for tile in _tiles:
+		tile.queue_free()
+	_tiles.clear()
+	var first := chapter * GameSession.CHAPTER_SIZE
+	for i in range(first, mini(first + GameSession.CHAPTER_SIZE, GameSession.STAGES.size())):
+		var tile := _stage_tile(i)
+		_tiles.append(tile)
+		_grid.add_child(tile)
+
+
+## Rival que se muestra (en el combate espejo, la sombra de tu luchador).
+func _rival_of(stage: StageData) -> CharacterData:
+	return stage.preview_rival(GameSession.get_player_data())
 
 
 func _stage_tile(index: int) -> Button:
 	var stage := GameSession.load_stage(index)
 	var unlocked := PlayerProfiles.is_stage_unlocked(index)
 	var done := index < PlayerProfiles.stages_cleared()
-	var aura := stage.rival.aura_color
+	var rival := _rival_of(stage)
+	var aura := rival.aura_color
 
 	var tile := Button.new()
 	tile.custom_minimum_size = TILE_SIZE
@@ -140,7 +186,7 @@ func _stage_tile(index: int) -> Button:
 		var name_label := _tile_label(stage.display_name, 19, UIStyle.TEXT)
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(name_label)
-		box.add_child(_tile_label("vs %s" % stage.rival.display_name, 19, aura.lightened(0.3)))
+		box.add_child(_tile_label("vs %s" % rival.display_name, 17, aura.lightened(0.3)))
 		box.add_child(UIStyle.spacer(false, true))
 		# Abajo: dificultad y estado a la izquierda, emblema del rival a la derecha
 		var bottom := HBoxContainer.new()
@@ -152,7 +198,7 @@ func _stage_tile(index: int) -> Button:
 		state.add_child(UIStyle.stars(stage.stars, 18))
 		state.add_child(_tile_label("SUPERADO" if done else "DISPONIBLE", 15, UIStyle.SUCCESS if done else UIStyle.CYAN))
 		bottom.add_child(UIStyle.spacer(true, false))
-		bottom.add_child(UIStyle.emblem(stage.rival.display_name.left(1), aura, 60.0))
+		bottom.add_child(UIStyle.emblem(rival.display_name.left(1), aura, 52.0))
 	else:
 		box.add_child(UIStyle.spacer(false, true))
 		var lock_icon := UIStyle.icon("lock", Color(UIStyle.MUTED, 0.55), 40)
@@ -185,17 +231,18 @@ static func _stars(count: int) -> String:
 
 func _select(index: int) -> void:
 	_selected = index
+	var first := _chapter * GameSession.CHAPTER_SIZE
 	for i in _tiles.size():
-		_tiles[i].set_pressed_no_signal(i == index)
+		_tiles[i].set_pressed_no_signal(first + i == index)
 	var stage := GameSession.load_stage(index)
-	show_fighter(stage.rival)
+	show_fighter(_rival_of(stage))
 	_fill_details(stage, index)
 
 
 func _fill_details(stage: StageData, index: int) -> void:
 	for child in _details.get_children():
 		child.queue_free()
-	var rival := stage.rival
+	var rival := _rival_of(stage)
 	_fill_rival_plate(stage)
 
 	var heading := HBoxContainer.new()
@@ -207,6 +254,16 @@ func _fill_details(stage: StageData, index: int) -> void:
 	star_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	heading.add_child(star_row)
 	_details.add_child(wrapped(UIStyle.label(stage.description, 19, UIStyle.TEXT)))
+
+	# Dinámicas especiales del nivel (jefe con fases, coraza, peligros...)
+	var dynamics := stage.dynamics()
+	if not dynamics.is_empty():
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 8)
+		flow.add_theme_constant_override("v_separation", 6)
+		_details.add_child(flow)
+		for text in dynamics:
+			flow.add_child(_dynamic_tag(text))
 
 	# Lo esencial en tres fichas: contra quién, dónde y qué ganas
 	var chips := HBoxContainer.new()
@@ -246,6 +303,20 @@ func _fill_details(stage: StageData, index: int) -> void:
 		go(BATTLE_SCENE))
 	bottom.add_child(fight)
 	fight.grab_focus.call_deferred()
+
+
+## Etiqueta de una dinámica del nivel.
+func _dynamic_tag(text: String) -> PanelContainer:
+	var tag := PanelContainer.new()
+	var color := UIStyle.ERROR.lightened(0.15)
+	var style := UIStyle.shard(Color(color.darkened(0.8), 0.7), Color(color, 0.6), 1, 8)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	tag.add_theme_stylebox_override("panel", style)
+	tag.add_child(UIStyle.label(text.to_upper(), 14, color.lightened(0.3)))
+	return tag
 
 
 ## Ficha pequeña con icono, rótulo y valor.
@@ -294,7 +365,7 @@ func _difficulty_row(grid: GridContainer, caption: String, mult: float, value: S
 func _fill_rival_plate(stage: StageData) -> void:
 	for child in _rival_plate.get_children():
 		child.queue_free()
-	var rival := stage.rival
+	var rival := _rival_of(stage)
 	var style := UIStyle.shard(Color(UIStyle.PANEL_BG, 0.8), Color(rival.aura_color, 0.5), 1, 16)
 	style.border_width_bottom = 4
 	style.border_color = Color(rival.aura_color, 0.85)

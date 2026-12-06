@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/enemies/vesper.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/void_abyss.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "La Hoja del Crepúsculo"
+description = "Vesper ataca desde las sombras del Abismo. Es la rival más rápida hasta ahora: anticipa sus embestidas."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 4
+aggression = 0.75
+think_min = 0.18
+think_max = 0.36
+clash_mash_rate = 7.5
+health_mult = 1.35
+damage_mult = 1.15
+reflex = 0.4
+boss_phases = 0
+start_transformed = false
+regen = 0.0
+armor = 0.0
+super_armor = false
+hazard = 0
+hazard_interval = 6.0
+mirror_match = false
+xp_reward = 300

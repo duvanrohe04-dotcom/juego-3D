@@ -10,6 +10,8 @@ extends FighterController
 ## Segundos entre decisiones (los niveles fáciles piensan más lento).
 @export var think_min := 0.15
 @export var think_max := 0.4
+## 0..1: reflejos (bloquear combos, esquivar ráfagas y castigar huecos).
+@export var reflex := 0.0
 
 var _move := Vector2.ZERO
 var _vertical := 0.0
@@ -91,8 +93,22 @@ func _decide() -> void:
 			_move = Vector2(1.0 if randf() < 0.5 else -1.0, 0.0)
 			_press(&"dash")
 		return
-	if opp.state == Fighter.State.ATTACK and dist < 4.0 and randf() > aggression:
+	if opp.state == Fighter.State.ATTACK and dist < 4.0 and (randf() > aggression or randf() < reflex * 0.7):
 		_hold(&"block", 0.5)
+		return
+	# Esquivar la lluvia de ráfagas de ki con un dash lateral
+	if opp.blast_anim_time > 0.0 and dist > 6.0 and randf() < reflex * 0.6 and ki >= Fighter.DASH_KI_COST:
+		_move = Vector2(1.0 if randf() < 0.5 else -1.0, 0.3)
+		_press(&"dash")
+		return
+	# Castigar al rival mientras recarga ki o queda aturdido
+	if reflex > 0.0 and (opp.state == Fighter.State.CHARGE or opp.state == Fighter.State.HITSTUN) and randf() < reflex:
+		if dist > 3.0:
+			_move = Vector2(0.0, 1.0)
+			if ki >= Fighter.DASH_KI_COST:
+				_press(&"dash")
+		else:
+			_press(&"heavy" if randf() < 0.35 else &"light")
 		return
 
 	# Transformarse cuando la pelea se pone seria

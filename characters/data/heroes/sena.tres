@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://characters/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Sena"
+title = "La Llama Solar"
+beam_name = "¡CORONA SOLAR!"
+transform_name = "FORMA SOLAR"
+max_health = 1020.0
+max_ki = 105.0
+ground_speed = 9.5
+fly_speed = 16.0
+dash_speed = 44.0
+melee_damage = 31.0
+heavy_damage = 88.0
+blast_damage = 24.0
+beam_damage = 235.0
+transform_power_mult = 1.5
+transform_speed_mult = 1.22
+body_scale = 1.0
+bulk = 0.96
+hair_style = 2
+armored = false
+cloth = 2
+cloth_color = Color(0.85, 0.2, 0.12, 1)
+victory_pose = 2
+skin_color = Color(0.72, 0.5, 0.36, 1)
+outfit_color = Color(0.62, 0.12, 0.1, 1)
+undersuit_color = Color(0.1, 0.05, 0.04, 1)
+accent_color = Color(1, 0.78, 0.25, 1)
+hair_color = Color(0.95, 0.5, 0.15, 1)
+hair_transformed_color = Color(1, 0.9, 0.4, 1)
+eye_color = Color(0.95, 0.55, 0.15, 1)
+eye_transformed_color = Color(1, 0.95, 0.5, 1)
+aura_color = Color(1, 0.7, 0.3, 1)
+aura_transformed_color = Color(1, 0.9, 0.35, 1)
+ki_color = Color(1, 0.65, 0.2, 1)

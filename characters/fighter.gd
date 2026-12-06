@@ -52,6 +52,15 @@ var state: State = State.NORMAL
 var state_time := 0.0
 var flying := false
 var transformed := false
+## Dinámicas de jefe (las ajusta StageDirector; en pelea normal no cambian nada).
+## rage: fases de furia superadas (cada una suma poder y velocidad).
+var rage := 0
+## La transformación no gasta ki ni se puede cancelar.
+var permanent_transform := false
+## Superarmadura: los golpes ligeros no interrumpen lo que está haciendo.
+var super_armor := false
+## Multiplicador del daño recibido (< 1 = coraza).
+var damage_taken_mult := 1.0
 
 # Leídos por FighterModel para animar
 var attack_kind := ""
@@ -104,11 +113,19 @@ func get_chest_position() -> Vector3:
 
 
 func speed_multiplier() -> float:
-	return data.transform_speed_mult if transformed else 1.0
+	return (data.transform_speed_mult if transformed else 1.0) * (1.0 + 0.08 * rage)
 
 
 func power_multiplier() -> float:
-	return data.transform_power_mult if transformed else 1.0
+	return (data.transform_power_mult if transformed else 1.0) * (1.0 + 0.15 * rage)
+
+
+## Transformación inmediata (sin la animación de carga): la usan los jefes.
+func force_transform() -> void:
+	if state == State.KO:
+		return
+	ki = data.max_ki
+	_set_transformed(true)
 
 
 func is_dashing() -> bool:
@@ -159,7 +176,10 @@ func _tick_timers(delta: float) -> void:
 	_combo_timer -= delta
 	_blast_cooldown -= delta
 	blast_anim_time -= delta
-	if transformed:
+	if transformed and permanent_transform:
+		if state == State.NORMAL:
+			ki += KI_REGEN * delta
+	elif transformed:
 		ki -= TRANSFORM_DRAIN * delta
 		if ki <= 0.0:
 			ki = 0.0
@@ -214,7 +234,8 @@ func _try_actions() -> bool:
 		flying = not flying
 	if _pressed(&"transform"):
 		if transformed:
-			_set_transformed(false)
+			if not permanent_transform:
+				_set_transformed(false)
 		elif ki >= TRANSFORM_KI_COST:
 			_enter(State.TRANSFORMING)
 			Audio.play(&"transform")
@@ -500,6 +521,7 @@ func receive_hit(amount: float, knockback: Vector3, attacker: Fighter, launch: b
 	if state == State.KO or state == State.TRANSFORMING:
 		return
 	var hit_position := get_chest_position()
+	amount *= damage_taken_mult
 
 	if state == State.BLOCK and _is_facing(attacker.global_position):
 		health = maxf(health - amount * 0.2, 1.0)
@@ -524,6 +546,11 @@ func receive_hit(amount: float, knockback: Vector3, attacker: Fighter, launch: b
 
 	if health <= 0.0:
 		_knock_out(knockback)
+		return
+	if super_armor and not launch:
+		# Aguanta el golpe sin inmutarse: solo un leve empujón.
+		velocity += knockback * 0.2
+		GameEvents.hit_stop.emit(0.02)
 		return
 	if launch:
 		_knock_velocity = knockback

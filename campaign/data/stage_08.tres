@@ -1,21 +1,30 @@
 [gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
-[ext_resource type="Resource" path="res://characters/data/enemies/malvek.tres" id="2"]
-[ext_resource type="Resource" path="res://worlds/data/celestial_sanctum.tres" id="3"]
+[ext_resource type="Resource" path="res://characters/data/enemies/gorran.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/jade_jungle.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
-display_name = "El Trono del Vacío"
-description = "Malvek, el Emperador del Vacío, gobierna el Santuario Celeste. El combate final."
+display_name = "El Coloso Despierta"
+description = "Gorran tiene coraza y superarmadura: los golpes ligeros no lo frenan. Usa ráfagas, rayos y golpes fuertes."
 rival = ExtResource("2")
 world = ExtResource("3")
-is_boss = true
-stars = 5
-aggression = 0.9
-think_min = 0.12
-think_max = 0.28
-clash_mash_rate = 9.5
-health_mult = 1.8
-damage_mult = 1.35
-xp_reward = 500
+is_boss = false
+stars = 3
+aggression = 0.6
+think_min = 0.24
+think_max = 0.46
+clash_mash_rate = 6.5
+health_mult = 1.3
+damage_mult = 1.1
+reflex = 0.15
+boss_phases = 0
+start_transformed = false
+regen = 0.0
+armor = 0.2
+super_armor = true
+hazard = 0
+hazard_interval = 6.0
+mirror_match = false
+xp_reward = 240

@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="WorldData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://worlds/world_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Abismo del Vacío"
+subtitle = "Donde Muere la Luz"
+random_seed = 77
+sky_top_color = Color(0.02, 0.01, 0.05, 1)
+sky_horizon_color = Color(0.45, 0.12, 0.5, 1)
+sun_color = Color(0.85, 0.65, 1, 1)
+sun_energy = 1.15
+sun_pitch = -35.0
+sun_yaw = 70.0
+ambient_energy = 0.55
+fog_color = Color(0.25, 0.1, 0.35, 1)
+fog_density = 0.002
+ground_color_a = Color(0.26, 0.2, 0.34, 1)
+ground_color_b = Color(0.1, 0.07, 0.15, 1)
+rock_color = Color(0.3, 0.2, 0.42, 1)
+rock_style = 0
+rock_count = 44
+mountain_color = Color(0.14, 0.08, 0.22, 1)
+mountain_height = 1.25
+snow_color = Color(0.75, 0.45, 1, 1)
+snow_amount = 0.6
+cloud_sea = true
+floating_islands = true
+accent_color = Color(0.8, 0.3, 1, 1)
+flora_amount = 900
+flora_base_color = Color(0.15, 0.06, 0.22, 1)
+flora_tip_color = Color(0.85, 0.4, 1, 1)
+wind_strength = 0.3
+cloud_amount = 0.5
+animated_clouds = true
+aurora = true
+sky_life = 3
+planet_color = Color(0.6, 0.2, 0.9, 1)
+planet_size = 260.0
+planet_direction = Vector3(0.2, 0.3, -0.93)
+planet_ring = true
+moon_color = Color(1, 0.6, 0.8, 1)
+moon_size = 45.0
+moon_direction = Vector3(-0.65, 0.5, -0.55)

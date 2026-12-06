@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://characters/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Zerka"
+title = "Reina del Glaciar"
+beam_name = "¡CERO ABSOLUTO!"
+transform_name = "FORMA GLACIAL"
+max_health = 980.0
+max_ki = 115.0
+ground_speed = 9.5
+fly_speed = 16.5
+dash_speed = 45.0
+melee_damage = 29.0
+heavy_damage = 82.0
+blast_damage = 26.0
+beam_damage = 225.0
+transform_power_mult = 1.45
+transform_speed_mult = 1.28
+body_scale = 1.0
+bulk = 0.9
+hair_style = 1
+armored = true
+cloth = 2
+cloth_color = Color(0.75, 0.9, 1, 1)
+victory_pose = 1
+skin_color = Color(0.86, 0.88, 0.95, 1)
+outfit_color = Color(0.12, 0.3, 0.55, 1)
+undersuit_color = Color(0.05, 0.08, 0.16, 1)
+accent_color = Color(0.7, 0.95, 1, 1)
+hair_color = Color(0.85, 0.95, 1, 1)
+hair_transformed_color = Color(0.5, 0.9, 1, 1)
+eye_color = Color(0.4, 0.8, 1, 1)
+eye_transformed_color = Color(0.8, 1, 1, 1)
+aura_color = Color(0.55, 0.85, 1, 1)
+aura_transformed_color = Color(0.75, 1, 1, 1)
+ki_color = Color(0.6, 0.95, 1, 1)

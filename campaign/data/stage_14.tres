@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
+[ext_resource type="Resource" path="res://characters/data/enemies/nyra.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/void_abyss.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Tempestad Eterna"
+description = "Nyra regresa transformada desde el primer segundo, y el Abismo descarga rayos sin descanso."
+rival = ExtResource("2")
+world = ExtResource("3")
+is_boss = false
+stars = 4
+aggression = 0.8
+think_min = 0.16
+think_max = 0.32
+clash_mash_rate = 8.0
+health_mult = 1.45
+damage_mult = 1.25
+reflex = 0.45
+boss_phases = 0
+start_transformed = true
+regen = 0.0
+armor = 0.0
+super_armor = false
+hazard = 2
+hazard_interval = 6.0
+mirror_match = false
+xp_reward = 360

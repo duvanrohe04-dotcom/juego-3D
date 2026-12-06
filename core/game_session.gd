@@ -7,15 +7,21 @@ const ROSTER := [
 	"res://characters/data/heroes/kairo.tres",
 	"res://characters/data/heroes/vexa.tres",
 	"res://characters/data/heroes/brann.tres",
+	"res://characters/data/heroes/lyra.tres",
+	"res://characters/data/heroes/sena.tres",
 ]
 
 const WORLDS := [
 	"res://worlds/data/cobalt_plains.tres",
 	"res://worlds/data/scarlet_crater.tres",
 	"res://worlds/data/celestial_sanctum.tres",
+	"res://worlds/data/frost_glacier.tres",
+	"res://worlds/data/jade_jungle.tres",
+	"res://worlds/data/void_abyss.tres",
 ]
 
 ## Modo Niveles, en orden de desbloqueo (cada uno más difícil que el anterior).
+## Cuatro capítulos de cinco niveles; el último de cada capítulo es un jefe.
 const STAGES := [
 	"res://campaign/data/stage_01.tres",
 	"res://campaign/data/stage_02.tres",
@@ -25,7 +31,22 @@ const STAGES := [
 	"res://campaign/data/stage_06.tres",
 	"res://campaign/data/stage_07.tres",
 	"res://campaign/data/stage_08.tres",
+	"res://campaign/data/stage_09.tres",
+	"res://campaign/data/stage_10.tres",
+	"res://campaign/data/stage_11.tres",
+	"res://campaign/data/stage_12.tres",
+	"res://campaign/data/stage_13.tres",
+	"res://campaign/data/stage_14.tres",
+	"res://campaign/data/stage_15.tres",
+	"res://campaign/data/stage_16.tres",
+	"res://campaign/data/stage_17.tres",
+	"res://campaign/data/stage_18.tres",
+	"res://campaign/data/stage_19.tres",
+	"res://campaign/data/stage_20.tres",
 ]
+
+const CHAPTER_SIZE := 5
+const CHAPTERS := ["El Despertar", "Hielo y Jade", "Fuego y Sombra", "El Trono del Vacío"]
 
 var player_index := 0
 var rival_index := 1
@@ -41,7 +62,7 @@ func get_player_data() -> CharacterData:
 func get_rival_data() -> CharacterData:
 	var stage := get_stage()
 	if stage:
-		return stage.build_rival()
+		return stage.build_rival(get_player_data())
 	return load(ROSTER[rival_index]) as CharacterData
 
 

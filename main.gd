@@ -13,7 +13,7 @@ func _ready() -> void:
 			GameSession.world_index = clampi(arg.trim_prefix("--world=").to_int(), 0, GameSession.WORLDS.size() - 1)
 		elif arg.begins_with("--player="):
 			GameSession.select_player(arg.trim_prefix("--player=").to_int())
-		elif arg.begins_with("--stage="):  # 1..8: juega ese nivel del Modo Niveles
+		elif arg.begins_with("--stage="):  # 1..20: juega ese nivel del Modo Niveles
 			GameSession.start_stage(arg.trim_prefix("--stage=").to_int() - 1)
 	var world := GameSession.get_world_data()
 
@@ -27,6 +27,14 @@ func _ready() -> void:
 	var rival := _spawn_fighter(GameSession.get_rival_data(), GameSession.make_rival_controller(), Vector3(0, 0, -SPAWN_DISTANCE))
 	player.opponent = rival
 	rival.opponent = player
+
+	# Dinámicas del nivel (jefes con fases, regeneración, peligros del escenario...).
+	var stage := GameSession.get_stage()
+	if stage and stage.has_dynamics():
+		var director := StageDirector.new()
+		director.name = "StageDirector"
+		add_child(director)
+		director.setup(stage, player, rival)
 
 	var camera := FightCamera.new()
 	add_child(camera)

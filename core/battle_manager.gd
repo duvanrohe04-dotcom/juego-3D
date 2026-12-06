@@ -25,7 +25,10 @@ func start(player: Fighter, rival: Fighter) -> void:
 		fighter.controls_enabled = false
 	var stage := GameSession.get_stage()
 	if stage:
-		GameEvents.announce.emit("NIVEL %d\n%s" % [GameSession.stage_index + 1, stage.display_name.to_upper()], Color(1.0, 0.8, 0.25))
+		if stage.is_boss:
+			GameEvents.announce.emit("¡JEFE! · NIVEL %d\n%s" % [GameSession.stage_index + 1, stage.display_name.to_upper()], Color(0.85, 0.5, 1.0))
+		else:
+			GameEvents.announce.emit("NIVEL %d\n%s" % [GameSession.stage_index + 1, stage.display_name.to_upper()], Color(1.0, 0.8, 0.25))
 		await get_tree().create_timer(1.6).timeout
 	GameEvents.announce.emit("¡PREPÁRATE!", Color(1, 1, 1))
 	await get_tree().create_timer(1.4).timeout
@@ -74,13 +77,14 @@ func _on_fighter_ko(fighter: Node) -> void:
 	Engine.time_scale = 1.0
 	_slow_motion = false
 	if not GameSession.is_stage_mode():
-		GameEvents.prompt.emit("R: revancha  ·  Tab: otro mundo  ·  1/2/3: otro luchador  ·  Esc: perfil", Color(1, 1, 1))
+		GameEvents.prompt.emit("R: revancha  ·  Tab: otro mundo  ·  1-5: otro luchador  ·  Esc: perfil", Color(1, 1, 1))
 	elif not _player_won:
 		GameEvents.prompt.emit("NIVEL FALLIDO\nR: reintentar  ·  Esc: niveles", Color(1.0, 0.45, 0.4))
 	elif GameSession.has_next_stage():
 		GameEvents.prompt.emit("¡NIVEL SUPERADO!\nEnter: siguiente nivel  ·  R: repetir  ·  Esc: niveles", Color(0.45, 1.0, 0.55))
 	else:
-		GameEvents.prompt.emit("¡HAS DERROTADO AL EMPERADOR DEL VACÍO!\nModo Niveles completado  ·  Esc: niveles", Color(1.0, 0.8, 0.25))
+		GameEvents.prompt.emit("¡HAS DERROTADO A %s, %s!\nModo Niveles completado  ·  Esc: niveles" % [
+			GameSession.get_stage().rival.display_name.to_upper(), GameSession.get_stage().rival.title.to_upper()], Color(1.0, 0.8, 0.25))
 
 
 func _on_hit_stop(duration: float) -> void:
@@ -103,9 +107,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not GameSession.is_stage_mode():  # en un nivel el mundo es fijo
 				GameSession.next_world()
 				_reload()
-		KEY_1, KEY_2, KEY_3:
-			GameSession.select_player(key.physical_keycode - KEY_1)
-			_reload()
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+			if key.physical_keycode - KEY_1 < GameSession.ROSTER.size():
+				GameSession.select_player(key.physical_keycode - KEY_1)
+				_reload()
 		KEY_ENTER, KEY_KP_ENTER:
 			if _over and _player_won and GameSession.has_next_stage():
 				GameSession.start_stage(GameSession.stage_index + 1)

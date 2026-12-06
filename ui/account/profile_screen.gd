@@ -153,7 +153,7 @@ func _fighter_picker(account: Dictionary) -> Control:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	middle.add_child(title)
 	var record: Dictionary = account["fighters"].get(character.display_name, {"wins": 0, "losses": 0})
-	var record_label := UIStyle.label("Pelea con él en todos los modos  ·  %d V · %d D" % [int(record["wins"]), int(record["losses"])], 15, UIStyle.MUTED)
+	var record_label := UIStyle.label("Tu luchador en todos los modos  ·  %d V · %d D" % [int(record["wins"]), int(record["losses"])], 15, UIStyle.MUTED)
 	record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	middle.add_child(record_label)
 	var gap := Control.new()
@@ -231,7 +231,7 @@ func _play_card(accent: Color) -> Control:
 		GameSession.start_free_fight()
 		go(BATTLE_SCENE))
 	column.add_child(free)
-	column.add_child(wrapped(UIStyle.label("Entrena sin presión: cambia de mundo (Tab) o de luchador (1/2/3).", 17, UIStyle.MUTED)))
+	column.add_child(wrapped(UIStyle.label("Entrena sin presión: cambia de mundo (Tab) o de luchador (1 a 5).", 17, UIStyle.MUTED)))
 	stages.grab_focus.call_deferred()
 	return parts[0]
 

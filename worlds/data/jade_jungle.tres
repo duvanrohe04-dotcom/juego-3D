@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="WorldData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://worlds/world_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Selva de Jade"
+subtitle = "Ruinas de los Colosos"
+random_seed = 63
+sky_top_color = Color(0.1, 0.3, 0.42, 1)
+sky_horizon_color = Color(0.75, 0.9, 0.7, 1)
+sun_color = Color(1, 0.95, 0.75, 1)
+sun_energy = 1.35
+sun_pitch = -52.0
+sun_yaw = -20.0
+ambient_energy = 0.6
+fog_color = Color(0.5, 0.7, 0.55, 1)
+fog_density = 0.0028
+ground_color_a = Color(0.22, 0.42, 0.18, 1)
+ground_color_b = Color(0.12, 0.26, 0.12, 1)
+rock_color = Color(0.4, 0.55, 0.42, 1)
+rock_style = 2
+rock_count = 40
+mountain_color = Color(0.16, 0.34, 0.24, 1)
+mountain_height = 1.15
+snow_color = Color(0.45, 0.75, 0.45, 1)
+snow_amount = 0.4
+cloud_sea = false
+floating_islands = false
+accent_color = Color(0.45, 1, 0.55, 1)
+flora_amount = 3000
+flora_base_color = Color(0.08, 0.25, 0.08, 1)
+flora_tip_color = Color(0.55, 0.9, 0.35, 1)
+wind_strength = 0.25
+cloud_amount = 0.65
+animated_clouds = true
+aurora = false
+sky_life = 1
+planet_color = Color(0.95, 0.85, 0.6, 1)
+planet_size = 140.0
+planet_direction = Vector3(0.55, 0.4, -0.75)
+planet_ring = false
+moon_color = Color(0.9, 1, 0.9, 1)
+moon_size = 35.0
+moon_direction = Vector3(-0.6, 0.6, -0.5)

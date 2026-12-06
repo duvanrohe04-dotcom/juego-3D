@@ -1,21 +1,30 @@
 [gd_resource type="Resource" script_class="StageData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://campaign/stage_data.gd" id="1"]
-[ext_resource type="Resource" path="res://characters/data/heroes/kairo.tres" id="2"]
-[ext_resource type="Resource" path="res://worlds/data/celestial_sanctum.tres" id="3"]
+[ext_resource type="Resource" path="res://characters/data/enemies/zerka.tres" id="2"]
+[ext_resource type="Resource" path="res://worlds/data/frost_glacier.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
-display_name = "Duelo Astral"
-description = "Kairo pone a prueba todo lo que aprendiste. Equilibrado y sin puntos débiles."
+display_name = "La Reina del Glaciar"
+description = "Zerka gobierna los hielos de Nivaris. Bloquea más de lo que crees: rompe su guardia con golpes fuertes."
 rival = ExtResource("2")
 world = ExtResource("3")
 is_boss = false
-stars = 4
-aggression = 0.72
-think_min = 0.18
-think_max = 0.4
-clash_mash_rate = 7.0
-health_mult = 1.35
-damage_mult = 1.15
-xp_reward = 260
+stars = 3
+aggression = 0.6
+think_min = 0.26
+think_max = 0.48
+clash_mash_rate = 6.0
+health_mult = 1.15
+damage_mult = 1.05
+reflex = 0.15
+boss_phases = 0
+start_transformed = false
+regen = 0.0
+armor = 0.0
+super_armor = false
+hazard = 0
+hazard_interval = 6.0
+mirror_match = false
+xp_reward = 200
