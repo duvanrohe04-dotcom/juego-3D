@@ -617,6 +617,7 @@ var _shock := Vector4.ZERO
 var _ring_gem_mat: StandardMaterial3D
 var _ring_lights: Array[OmniLight3D] = []
 var _weather: Array[CPUParticles3D] = []
+var _events: WorldEvents
 var _env: Environment
 var _sun: DirectionalLight3D
 var _flash := 0.0
@@ -649,8 +650,8 @@ func build(world: WorldData) -> void:
 		func() -> void:
 			if data.floating_islands:
 				_build_floating_islands(),
-		_build_sky_life, _build_weather, _build_motes]
-	var names := ["entorno", "sol", "suelo", "anillo", "rocas", "flora", "terreno", "mar de nubes", "astros", "islas", "vida del cielo", "clima", "motas"]
+		_build_sky_life, _build_weather, _build_motes, _build_events]
+	var names := ["entorno", "sol", "suelo", "anillo", "rocas", "flora", "terreno", "mar de nubes", "astros", "islas", "vida del cielo", "clima", "motas", "sucesos"]
 	for i in steps.size():
 		var s := Time.get_ticks_msec()
 		steps[i].call()
@@ -658,6 +659,13 @@ func build(world: WorldData) -> void:
 			print("BUILD %s: %d ms" % [names[i], Time.get_ticks_msec() - s])
 	if timing:
 		print("BUILD arena total: %d ms" % (Time.get_ticks_msec() - t0))
+
+
+func _build_events() -> void:
+	_events = WorldEvents.new()
+	_events.name = "Sucesos"
+	add_child(_events)
+	_events.setup(self, data)
 
 
 ## Deja una cicatriz en el suelo (cráter chamuscado con grietas y brasas del color
@@ -677,6 +685,8 @@ func add_scar(pos: Vector3, radius: float, color: Color, heat := 1.0) -> void:
 func shock_wave(pos: Vector3, strength: float, color: Color) -> void:
 	if _ground_material == null:
 		return
+	if _events:
+		_events.react(pos, strength)  # el mundo responde a los ataques grandes
 	_shock = Vector4(pos.x, pos.z, 0.5, clampf(strength, 0.0, 1.5))
 	_ground_material.set_shader_parameter("shock_color", color)
 	# Los cristales del anillo responden con un destello.
