@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "sitio-descargas",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["C:/Users/ASUS/AppData/Local/Temp/claude/s/797441433935/scratchpad/serve_gzip.py", "8767", "C:/Users/ASUS/AppData/Local/Temp/claude/s/797441433935/scratchpad/sitio"],
+      "port": 8767
+    }
+  ]
+}
