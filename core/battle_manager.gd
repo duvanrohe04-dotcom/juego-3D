@@ -20,7 +20,7 @@ func _ready() -> void:
 
 func start(player: Fighter, rival: Fighter) -> void:
 	fighters = [player, rival]
-	Audio.play_music(&"battle")
+	Audio.play_music(&"")  # en la pelea, sin música: solo los golpes y el escenario
 	for fighter in fighters:
 		fighter.controls_enabled = false
 	var stage := GameSession.get_stage()

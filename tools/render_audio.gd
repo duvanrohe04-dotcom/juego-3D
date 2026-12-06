@@ -1,4 +1,4 @@
-extends SceneTree
+﻿extends SceneTree
 ## Genera TODOS los sonidos y la música del juego como archivos .wav en res://audio/.
 ## El juego los carga ya hechos (antes los sintetizaba al abrir: 4+ s en una PC y mucho
 ## más en un teléfono, y en la web congelaba la pantalla de carga).
@@ -24,7 +24,5 @@ func _initialize() -> void:
 	# La música se guarda como recurso .res (PCM sin comprimir): un .wav se importaría como
 	# QOA (con pérdida) y la música sonaría granulada.
 	ResourceSaver.save(menu, OUT + "/menu.res")
-	var battle: AudioStreamWAV = audio._render_battle().to_stream(0.75)
-	ResourceSaver.save(battle, OUT + "/battle.res")
-	print("Audio generado: %d efectos + 2 músicas en %s" % [count, OUT])
+	print("Audio generado: %d efectos + la música del menú en %s" % [count, OUT])
 	quit()

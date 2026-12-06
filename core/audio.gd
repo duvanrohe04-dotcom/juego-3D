@@ -41,8 +41,8 @@ const SFX := {
 	&"ui_click": [0.16, 0.4, 1],
 	&"ui_hover": [0.1, 0.2, 1],
 	&"ui_whoosh": [0.65, 0.35, 1],
-	&"victory": [2.4, 0.7, 1],
-	&"defeat": [2.4, 0.65, 1],
+	&"victory": [3.6, 0.8, 1],
+	&"defeat": [3.4, 0.75, 1],
 }
 
 const STEADY_PITCH := [&"ui_click", &"ui_hover", &"ui_whoosh", &"announce", &"victory", &"defeat"]
@@ -212,10 +212,9 @@ func stinger(won: bool) -> void:
 	if not _enabled:
 		return
 	play_music(&"")
+	# Fanfarria de victoria o tema de derrota. La música no vuelve en la pantalla de
+	# resultado (sigue siendo la pelea): la del menú arranca al salir a los menús.
 	play(&"victory" if won else &"defeat")
-	await get_tree().create_timer(2.4, true, false, true).timeout
-	if _wanted_music == &"":
-		play_music(&"menu")
 
 
 func set_music_enabled(on: bool) -> void:
@@ -346,7 +345,7 @@ func _load_prerendered() -> bool:
 			variants.append(load(path))
 		loaded[sound] = variants
 	var tracks := {}
-	for track in [&"menu", &"battle"]:
+	for track in [&"menu"]:  # en la pelea no hay música
 		var path := "res://audio/%s.res" % track  # sin importar: así no pasa por la compresión QOA
 		if not ResourceLoader.exists(path):
 			return false
@@ -364,7 +363,7 @@ func _load_prerendered() -> bool:
 	return true
 
 ## Respaldo si faltan los archivos: sintetiza en un hilo. Orden pensado para lo que se oye
-## primero: sonidos de interfaz, música del menú, efectos de combate y música de combate.
+## primero: sonidos de interfaz, música del menú y efectos de combate.
 func _render_all() -> void:
 	var t0 := Time.get_ticks_msec()
 	var ui: Array = []
@@ -383,10 +382,8 @@ func _render_all() -> void:
 	_render_sfx_group(combat)
 	if _cancel[0]:
 		return
-	var t3 := Time.get_ticks_msec()
-	_on_music_ready.call_deferred(&"battle", _render_battle().to_stream(0.75))
 	if "--time-build" in OS.get_cmdline_user_args():
-		print("AUDIO ui: %d ms  menu: %d ms  combate: %d ms  musica combate: %d ms  total %d" % [t1 - t0, t2 - t1, t3 - t2, Time.get_ticks_msec() - t3, Time.get_ticks_msec() - t0])
+		print("AUDIO ui: %d ms  menu: %d ms  combate: %d ms  total %d" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2, Time.get_ticks_msec() - t0])
 
 
 func _render_sfx_group(names: Array) -> void:
@@ -415,9 +412,10 @@ static func _hz(midi: float) -> float:
 	return 440.0 * pow(2.0, (midi - 69.0) / 12.0)
 
 
-## Efectos de sonido (versión limpia): cuerpo grave + golpe filtrado + cola corta de sala.
-## Sin saturación fuerte, sin FM áspera y sin «crepitar» de chasquidos al azar: las notas
-## entran y se apagan suave (s.smooth), el ruido va filtrado y cada efecto deja margen.
+## Efectos de sonido: capas realistas con ruido por filtros resonantes (s.band): el «paf»
+## de la piel o el metal, el aire, el rugido; más un grave de cuerpo (s.tone) y una sala
+## corta (s.room). Sin saturación, sin FM áspera ni chasquidos al azar; las notas entran
+## y se apagan suave (s.smooth) y cada efecto se normaliza dejando margen.
 ## `variant` cambia ligeramente el tono para que los combos no suenen repetidos.
 func _build_sfx(sound: StringName, variant := 0) -> Synth:
 	var s := Synth.new(float(SFX[sound][0]), SFX_RATE, false, _cancel)
@@ -425,158 +423,166 @@ func _build_sfx(sound: StringName, variant := 0) -> Synth:
 	s.smooth = true
 	var p: float = [1.0, 0.92, 1.08][variant % 3]
 	match sound:
-		&"hit_light":  # puñetazo: golpe seco y redondo
-			s.noise(0.0, 0.03, 0.45, 0.0008, 0.008, 0.6, 0.35, 0.05)
-			s.tone(0.0, 0.22, 190.0 * p, 70.0 * p, 1.0, 0, 0.001, 0.06)
-			s.noise(0.0, 0.1, 0.45, 0.001, 0.03, 0.45, 0.12, 0.02)
-			s.tone(0.0, 0.3, 90.0 * p, 55.0 * p, 0.5, 0, 0.003, 0.1)
-			s.room(0.5, 0.4, 0.15)
-		&"hit_heavy":  # golpe fuerte: impacto grave con cuerpo
-			s.noise(0.0, 0.035, 0.5, 0.0008, 0.01, 0.6, 0.3, 0.04)
-			s.tone(0.0, 0.5, 150.0 * p, 45.0 * p, 1.0, 0, 0.001, 0.14)
-			s.noise(0.0, 0.3, 0.7, 0.001, 0.07, 0.45, 0.08, 0.02)
-			s.tone(0.02, 0.7, 70.0 * p, 38.0 * p, 0.6, 0, 0.004, 0.25)
+		&"hit_light":  # puñetazo: «paf» de piel + golpe sordo
+			s.band(0.0, 0.07, 0.9, 0.0005, 0.018, 2600.0 * p, 1000.0 * p, 0.9, 1)
+			s.band(0.0, 0.2, 0.7, 0.001, 0.05, 1000.0 * p, 250.0 * p, 1.0, 0)
+			s.tone(0.0, 0.2, 140.0 * p, 60.0 * p, 0.8, 0, 0.001, 0.06)
+			s.room(0.4, 0.35, 0.12)
+		&"hit_heavy":  # golpe fuerte: chasquido seco, cuerpo grave y retumbe
+			s.band(0.0, 0.09, 0.9, 0.0005, 0.025, 2200.0 * p, 700.0 * p, 0.9, 1)
+			s.band(0.0, 0.45, 1.0, 0.001, 0.12, 800.0 * p, 110.0 * p, 1.3, 0)
+			s.tone(0.0, 0.5, 110.0 * p, 42.0 * p, 1.0, 0, 0.001, 0.15)
+			s.tone(0.02, 0.7, 55.0 * p, 34.0 * p, 0.5, 0, 0.004, 0.3)
+			s.room(0.7, 0.45, 0.18)
+		&"finisher":  # remate: latigazo brillante, impacto enorme y onda grave
+			s.band(0.0, 0.05, 0.6, 0.0005, 0.012, 4500.0, 3000.0, 0.8, 2)
+			s.band(0.0, 0.12, 1.0, 0.0005, 0.035, 2000.0 * p, 600.0 * p, 0.9, 1)
+			s.band(0.0, 0.9, 1.0, 0.001, 0.3, 700.0 * p, 60.0 * p, 1.2, 0)
+			s.tone(0.0, 0.9, 95.0 * p, 30.0 * p, 1.0, 0, 0.001, 0.3)
+			s.tone(0.0, 1.2, 50.0 * p, 30.0 * p, 0.55, 0, 0.005, 0.45)
+			s.room(1.0, 0.55, 0.22)
+		&"energy_hit":  # impacto de ki: zumbido que cae, chisporroteo filtrado y golpe
+			s.tone(0.0, 0.25, 1600.0 * p, 300.0 * p, 0.3, 3, 0.001, 0.06, 0.0, 0.5)
+			s.band(0.0, 0.22, 0.5, 0.001, 0.07, 3500.0 * p, 700.0 * p, 3.0, 1)
+			s.tone(0.0, 0.4, 120.0 * p, 45.0 * p, 0.85, 0, 0.001, 0.11)
+			s.band(0.0, 0.35, 0.6, 0.001, 0.1, 700.0 * p, 120.0 * p, 1.0, 0)
 			s.room(0.8, 0.5, 0.2)
-		&"finisher":  # remate del combo: impacto enorme y onda grave
-			s.noise(0.0, 0.04, 0.55, 0.0008, 0.012, 0.6, 0.3, 0.04)
-			s.tone(0.0, 0.8, 140.0 * p, 35.0 * p, 1.0, 0, 0.001, 0.22)
-			s.noise(0.0, 0.6, 0.8, 0.001, 0.14, 0.5, 0.05, 0.02)
-			s.tone(0.0, 1.1, 60.0 * p, 30.0 * p, 0.7, 0, 0.005, 0.4)
-			s.tone(0.0, 0.3, 420.0 * p, 140.0 * p, 0.18, 3, 0.002, 0.08, 0.0, 0.4)
-			s.room(1.0, 0.6, 0.25)
-		&"energy_hit":  # impacto de ki: destello que cae y golpe grave
-			s.tone(0.0, 0.18, 900.0 * p, 200.0 * p, 0.35, 0, 0.001, 0.05)
-			s.fm(0.0, 0.2, 600.0 * p, 150.0 * p, 2.0, 2.0, 0.3, 0.22, 0.001, 0.06)
-			s.tone(0.0, 0.45, 130.0 * p, 45.0 * p, 0.9, 0, 0.001, 0.12)
-			s.noise(0.0, 0.3, 0.5, 0.001, 0.08, 0.55, 0.1, 0.02)
-			s.room(0.8, 0.5, 0.22)
-		&"block":  # bloqueo: choque metálico breve y golpe sordo
-			s.noise(0.0, 0.02, 0.4, 0.0008, 0.006, 0.6, 0.5, 0.1)
-			var partials := [[1.0, 0.25, 0.1], [1.52, 0.17, 0.08], [2.33, 0.11, 0.06], [3.17, 0.07, 0.05]]
-			for h in partials:
-				var f: float = 700.0 * p * float(h[0])
-				s.tone(0.0, 0.45, f, f * 0.995, float(h[1]), 0, 0.001, float(h[2]))
-			s.tone(0.0, 0.25, 160.0 * p, 80.0 * p, 0.7, 0, 0.001, 0.05)
-			s.room(0.6, 0.5, 0.2)
-		&"whoosh":  # el aire cortado por el golpe
-			s.noise(0.0, 0.3, 0.8, 0.08, 0.08, 0.05, 0.35, 0.02)
-			s.tone(0.0, 0.28, 300.0 * p, 700.0 * p, 0.06, 3, 0.08, 0.08, 0.0, 0.3)
-			s.room(0.5, 0.4, 0.12)
-		&"whoosh_heavy":  # golpe cargado: el aire ruge antes del impacto
-			s.noise(0.0, 0.48, 0.9, 0.15, 0.15, 0.04, 0.3, 0.02)
-			s.tone(0.0, 0.48, 70.0 * p, 140.0 * p, 0.3, 3, 0.15, 0.15, 0.0, 0.15)
-			s.tone(0.12, 0.3, 90.0 * p, 55.0 * p, 0.3, 0, 0.1, 0.1)
-			s.room(0.6, 0.45, 0.15)
-		&"blast":  # disparo de ki: «fiuu» que cae y golpe
-			s.tone(0.0, 0.22, 1400.0 * p, 250.0 * p, 0.3, 3, 0.001, 0.07, 0.0, 0.5)
-			s.fm(0.0, 0.2, 800.0 * p, 150.0 * p, 0.5, 2.0, 0.5, 0.25, 0.001, 0.06)
-			s.tone(0.0, 0.3, 120.0 * p, 45.0 * p, 0.8, 0, 0.002, 0.1)
-			s.noise(0.0, 0.15, 0.4, 0.001, 0.05, 0.5, 0.15, 0.03)
-			s.room(0.6, 0.5, 0.2)
-		&"beam_charge":  # energía que sube poco a poco
-			for det in [0.996, 1.0, 1.005]:
-				s.tone(0.0, 1.7, 140.0 * det, 900.0 * det, 0.15, 3, 0.5, 9.0, 0.02, 0.3)
-			s.tone(0.0, 1.7, 60.0, 240.0, 0.35, 0, 0.4, 9.0)
-			s.noise(0.0, 1.7, 0.35, 0.9, 9.0, 0.03, 0.4, 0.02)
-			s.room(0.8, 0.5, 0.2)
-		&"beam_fire":  # rayo: salida y rugido grave continuo
-			s.tone(0.0, 0.2, 2000.0, 200.0, 0.3, 3, 0.001, 0.06, 0.0, 0.5)
-			s.noise(0.0, 0.4, 0.8, 0.001, 0.12, 0.5, 0.1, 0.02)
-			s.tone(0.0, 0.5, 120.0, 34.0, 1.0, 0, 0.001, 0.18)
-			for det in [0.993, 1.0, 1.008]:
-				s.tone(0.02, 2.1, 82.0 * det, 64.0 * det, 0.25, 3, 0.03, 1.2, 0.02, 0.25)
-			s.noise(0.02, 2.1, 0.45, 0.05, 1.2, 0.3, 0.15, 0.03)
-			s.tone(0.0, 2.0, 44.0, 37.0, 0.6, 0, 0.02, 1.0)
-			s.room(1.0, 0.55, 0.2)
-		&"charge":  # aura que ruge
-			s.noise(0.0, 0.8, 0.6, 0.12, 0.5, 0.05, 0.12, 0.02)
-			s.tone(0.0, 0.8, 55.0 * p, 75.0 * p, 0.35, 3, 0.1, 0.5, 0.05, 0.15)
-			s.tone(0.0, 0.8, 660.0 * p, 880.0 * p, 0.06, 0, 0.2, 0.4, 0.05)
-			s.room(0.8, 0.5, 0.18)
-		&"dash":  # ráfaga de velocidad
-			s.noise(0.0, 0.28, 0.8, 0.02, 0.07, 0.12, 0.5, 0.03)
-			s.tone(0.0, 0.2, 300.0 * p, 1200.0 * p, 0.15, 3, 0.005, 0.06, 0.0, 0.4)
-			s.tone(0.0, 0.14, 120.0, 55.0, 0.5, 0, 0.001, 0.05)
+		&"block":  # bloqueo: golpe sordo con un timbre metálico corto
+			s.tone(0.0, 0.2, 180.0 * p, 90.0 * p, 0.7, 0, 0.001, 0.045)
+			s.band(0.0, 0.3, 0.45, 0.0008, 0.07, 1900.0 * p, 1800.0 * p, 7.0, 1)
+			s.band(0.0, 0.25, 0.3, 0.0008, 0.05, 3100.0 * p, 3000.0 * p, 7.0, 1)
+			s.band(0.0, 0.06, 0.5, 0.0005, 0.015, 1500.0, 800.0, 0.9, 1)
 			s.room(0.5, 0.45, 0.15)
+		&"whoosh":  # el aire cortado por el golpe
+			s.band(0.0, 0.28, 0.9, 0.06, 0.09, 450.0 * p, 2400.0 * p, 1.6, 1)
+			s.room(0.4, 0.35, 0.1)
+		&"whoosh_heavy":  # golpe cargado: el aire ruge antes del impacto
+			s.band(0.0, 0.45, 1.0, 0.12, 0.15, 220.0 * p, 1300.0 * p, 1.3, 1)
+			s.tone(0.0, 0.45, 70.0 * p, 120.0 * p, 0.25, 3, 0.12, 0.15, 0.0, 0.15)
+			s.room(0.5, 0.4, 0.12)
+		&"blast":  # disparo de ki: «fiuuu» brillante que cae y golpe
+			s.tone(0.0, 0.26, 950.0 * p, 220.0 * p, 0.35, 3, 0.001, 0.08, 0.0, 0.4)
+			s.band(0.0, 0.25, 0.6, 0.001, 0.08, 2600.0 * p, 500.0 * p, 2.5, 1)
+			s.tone(0.0, 0.25, 100.0 * p, 45.0 * p, 0.6, 0, 0.002, 0.08)
+			s.room(0.6, 0.45, 0.18)
+		&"beam_charge":  # energía que sube y silba cada vez más aguda
+			s.band(0.0, 1.8, 0.5, 0.9, 9.0, 200.0, 2600.0, 4.0, 1)
+			for det in [0.996, 1.004]:
+				s.tone(0.0, 1.8, 140.0 * det, 700.0 * det, 0.1, 3, 0.6, 9.0, 0.02, 0.3)
+			s.tone(0.0, 1.8, 60.0, 200.0, 0.3, 0, 0.5, 9.0)
+			s.room(0.8, 0.5, 0.18)
+		&"beam_fire":  # rayo: estallido de salida y rugido continuo con chisporroteo
+			s.band(0.0, 0.15, 0.8, 0.0008, 0.05, 2400.0, 600.0, 1.0, 1)
+			s.tone(0.0, 0.45, 110.0, 34.0, 1.0, 0, 0.001, 0.16)
+			s.band(0.02, 2.3, 0.8, 0.03, 1.4, 1100.0, 650.0, 2.0, 0)
+			s.band(0.05, 2.2, 0.3, 0.08, 1.2, 1700.0, 1500.0, 5.0, 1)
+			for det in [0.993, 1.007]:
+				s.tone(0.02, 2.3, 82.0 * det, 66.0 * det, 0.16, 3, 0.04, 1.4, 0.02, 0.25)
+			s.tone(0.0, 2.3, 48.0, 38.0, 0.55, 0, 0.03, 1.2)
+			s.room(1.0, 0.5, 0.18)
+		&"charge":  # aura que ruge (se encadena mientras se carga)
+			s.band(0.0, 0.95, 0.7, 0.15, 0.6, 300.0 * p, 650.0 * p, 2.0, 1)
+			s.band(0.0, 0.95, 0.6, 0.15, 0.6, 240.0 * p, 200.0 * p, 1.0, 0)
+			s.tone(0.0, 0.95, 60.0 * p, 75.0 * p, 0.3, 3, 0.15, 0.6, 0.04, 0.15)
+			s.room(0.7, 0.45, 0.15)
+		&"dash":  # ráfaga de velocidad
+			s.band(0.0, 0.25, 0.85, 0.02, 0.08, 600.0 * p, 3200.0 * p, 1.4, 1)
+			s.tone(0.0, 0.14, 120.0, 55.0, 0.4, 0, 0.001, 0.04)
+			s.room(0.45, 0.4, 0.12)
 		&"teleport":  # «zip» espacial
-			s.tone(0.0, 0.2, 300.0, 2400.0, 0.3, 0, 0.002, 0.07)
-			s.tone(0.05, 0.25, 2400.0, 600.0, 0.15, 0, 0.002, 0.08)
-			s.tone(0.0, 0.15, 110.0, 60.0, 0.3, 0, 0.001, 0.05)
-			s.room(0.8, 0.6, 0.3)
+			s.tone(0.0, 0.2, 400.0, 2600.0, 0.3, 0, 0.002, 0.07)
+			s.band(0.03, 0.25, 0.3, 0.002, 0.08, 4500.0, 1500.0, 4.0, 1)
+			s.tone(0.0, 0.14, 110.0, 60.0, 0.3, 0, 0.001, 0.04)
+			s.room(0.8, 0.55, 0.25)
 		&"transform":  # oleada de poder que sube y estalla al completarse (1,6 s)
-			s.noise(0.0, 1.6, 0.5, 1.4, 9.0, 0.02, 0.45, 0.02)
-			for m in [45.0, 52.0, 57.0, 61.0, 64.0, 69.0]:
-				s.tone(0.05, 1.55, _hz(m) * 0.5, _hz(m), 0.08, 3, 1.2, 9.0, 0.01, 0.35)
-			s.tone(0.0, 1.6, 40.0, 110.0, 0.35, 0, 1.2, 9.0)
-			s.noise(1.6, 1.0, 0.9, 0.002, 0.3, 0.45, 0.05, 0.02)
-			s.tone(1.6, 0.9, 110.0, 30.0, 1.0, 0, 0.002, 0.28)
+			s.band(0.0, 1.6, 0.6, 1.4, 9.0, 150.0, 3000.0, 3.0, 1)
+			for m in [45.0, 52.0, 57.0, 64.0, 69.0]:
+				s.tone(0.05, 1.55, _hz(m) * 0.5, _hz(m), 0.07, 3, 1.2, 9.0, 0.01, 0.35)
+			s.tone(0.0, 1.6, 40.0, 110.0, 0.3, 0, 1.2, 9.0)
+			s.band(1.6, 1.3, 1.0, 0.002, 0.35, 1500.0, 80.0, 1.0, 0)
+			s.tone(1.6, 1.0, 100.0, 30.0, 1.0, 0, 0.002, 0.3)
 			for m in [57.0, 64.0, 69.0]:
-				s.tone(1.6, 0.9, _hz(m), _hz(m), 0.14, 3, 0.005, 0.4, 0.008, 0.4)
-			s.room(1.1, 0.6, 0.25)
-		&"boom":  # explosión: estallido grave y retumbe profundo
-			s.noise(0.0, 0.03, 0.5, 0.0008, 0.008, 0.6, 0.4, 0.05)
-			s.noise(0.0, 1.3, 1.0, 0.002, 0.4, 0.45, 0.03, 0.01)
-			s.tone(0.0, 1.2, 90.0 * p, 28.0 * p, 1.0, 0, 0.002, 0.35)
-			s.tone(0.0, 1.5, 50.0 * p, 30.0 * p, 0.6, 0, 0.004, 0.5)
-			for k in 5:  # escombros: golpecitos sordos (no chasquidos)
-				s.noise(0.08 + k * 0.1 + s.rng.randf() * 0.04, 0.06, 0.22 * (1.0 - k / 6.0), 0.003, 0.02, 0.4, 0.25, 0.03)
-			s.room(1.2, 0.6, 0.22)
-		&"ko":  # golpe final: impacto + explosión + caída
-			s.noise(0.0, 0.04, 0.55, 0.0008, 0.012, 0.6, 0.3, 0.04)
-			s.tone(0.0, 0.6, 150.0, 36.0, 1.0, 0, 0.001, 0.16)
-			s.noise(0.0, 1.4, 0.9, 0.002, 0.4, 0.5, 0.04, 0.01)
-			s.tone(0.0, 1.2, 55.0, 30.0, 0.7, 0, 0.004, 0.4)
-			s.tone(0.05, 1.5, 500.0, 80.0, 0.2, 3, 0.01, 0.6, 0.0, 0.3)
-			s.room(1.2, 0.65, 0.28)
-		&"announce":  # golpe de metales para los carteles
-			s.noise(0.0, 0.03, 0.4, 0.0008, 0.01, 0.6, 0.4, 0.05)
+				s.tone(1.6, 1.0, _hz(m), _hz(m), 0.12, 3, 0.005, 0.45, 0.008, 0.4)
+			s.room(1.1, 0.55, 0.22)
+		&"boom":  # explosión: crujido, rugido que se apaga y retumbe profundo
+			s.band(0.0, 0.12, 0.55, 0.0008, 0.04, 1800.0 * p, 400.0 * p, 1.0, 1)
+			s.band(0.0, 1.7, 1.0, 0.002, 0.45, 2500.0 * p, 70.0 * p, 0.9, 0)
+			s.tone(0.0, 1.4, 80.0 * p, 26.0 * p, 1.0, 0, 0.002, 0.4)
+			s.tone(0.0, 1.8, 45.0 * p, 30.0 * p, 0.5, 0, 0.005, 0.6)
+			for k in 5:  # escombros que caen
+				s.band(0.15 + k * 0.12 + s.rng.randf() * 0.05, 0.08, 0.18 * (1.0 - k / 6.0), 0.002, 0.025, 1300.0, 900.0, 2.0, 1)
+			s.room(1.3, 0.55, 0.2)
+		&"ko":  # golpe final: impacto, explosión y caída
+			s.band(0.0, 0.1, 0.9, 0.0005, 0.03, 2200.0, 700.0, 0.9, 1)
+			s.tone(0.0, 0.6, 110.0, 36.0, 1.0, 0, 0.001, 0.16)
+			s.band(0.0, 1.8, 0.9, 0.002, 0.5, 2000.0, 60.0, 0.9, 0)
+			s.tone(0.0, 1.5, 50.0, 28.0, 0.6, 0, 0.004, 0.5)
+			s.tone(0.05, 1.6, 500.0, 80.0, 0.15, 3, 0.01, 0.6, 0.0, 0.3)
+			s.room(1.2, 0.6, 0.25)
+		&"announce":  # gong para los carteles
+			s.band(0.0, 0.04, 0.5, 0.0008, 0.012, 1500.0, 900.0, 0.9, 1)
+			s.band(0.0, 1.5, 0.35, 0.004, 0.55, 620.0, 600.0, 9.0, 1)
 			for f in [220.0, 277.2, 330.0, 440.0]:
-				s.tone(0.0, 1.4, f, f * 0.997, 0.1, 3, 0.008, 0.55, 0.003, 0.35)
-				s.tone(0.0, 1.4, f * 1.004, f * 1.001, 0.06, 2, 0.008, 0.55, 0.003, 0.2)
-			s.tone(0.0, 1.4, 110.0, 108.0, 0.35, 0, 0.004, 0.5)
+				s.tone(0.0, 1.5, f, f * 0.997, 0.08, 3, 0.008, 0.55, 0.003, 0.35)
+			s.tone(0.0, 1.5, 110.0, 108.0, 0.35, 0, 0.004, 0.5)
 			s.room(1.0, 0.6, 0.28)
-		&"clash":  # choque de rayos: zumbido eléctrico suave
-			s.noise(0.0, 0.45, 0.5, 0.002, 0.15, 0.55, 0.3, 0.08)
-			s.tone(0.0, 0.45, 1000.0 * p, 800.0 * p, 0.1, 3, 0.002, 0.15, 0.1, 0.5)
-			s.fm(0.0, 0.5, 120.0 * p, 100.0 * p, 3.5, 2.0, 1.0, 0.25, 0.002, 0.2)
-			s.tone(0.0, 0.45, 90.0, 70.0, 0.4, 0, 0.002, 0.2)
+		&"clash":  # choque de rayos: chisporroteo eléctrico y zumbido
+			s.band(0.0, 0.5, 0.6, 0.002, 0.18, 2600.0 * p, 1800.0 * p, 3.0, 1)
+			s.tone(0.0, 0.5, 1000.0 * p, 800.0 * p, 0.1, 3, 0.002, 0.18, 0.1, 0.5)
+			s.tone(0.0, 0.5, 90.0, 70.0, 0.4, 0, 0.002, 0.2)
 			s.room(0.7, 0.5, 0.18)
 		&"rock":  # roca que estalla en pedazos
-			s.noise(0.0, 0.6, 0.9, 0.001, 0.15, 0.35, 0.08, 0.01)
-			s.tone(0.0, 0.35, 120.0 * p, 45.0 * p, 0.6, 0, 0.001, 0.09)
-			s.tone(0.0, 0.5, 60.0 * p, 35.0 * p, 0.5, 0, 0.003, 0.18)
+			s.band(0.0, 0.5, 0.9, 0.001, 0.12, 1500.0 * p, 200.0 * p, 1.0, 0)
+			s.tone(0.0, 0.35, 110.0 * p, 45.0 * p, 0.6, 0, 0.001, 0.09)
 			for k in 6:
-				s.noise(0.04 + k * 0.06 + s.rng.randf() * 0.03, 0.06, 0.3 * (1.0 - k / 7.0), 0.003, 0.02, 0.45, 0.3, 0.04)
-			s.room(0.7, 0.5, 0.2)
+				s.band(0.04 + k * 0.06 + s.rng.randf() * 0.03, 0.07, 0.3 * (1.0 - k / 7.0), 0.002, 0.02, 2000.0 - k * 150.0, 900.0, 2.0, 1)
+			s.room(0.7, 0.5, 0.18)
 		&"ui_click":
 			s.tone(0.0, 0.07, 1500.0, 1100.0, 0.35, 0, 0.002, 0.018)
 			s.tone(0.0, 0.05, 220.0, 140.0, 0.25, 0, 0.002, 0.012)
-			s.room(0.3, 0.3, 0.1)
+			s.room(0.3, 0.3, 0.08)
 		&"ui_hover":
 			s.tone(0.0, 0.05, 2200.0, 2400.0, 0.1, 0, 0.003, 0.01)
 			s.room(0.3, 0.3, 0.08)
 		&"ui_whoosh":  # barrido de las transiciones
-			s.noise(0.0, 0.48, 0.45, 0.15, 0.12, 0.05, 0.3, 0.02)
-			s.tone(0.0, 0.48, 280.0, 700.0, 0.06, 3, 0.15, 0.12, 0.0, 0.3)
-			s.room(0.7, 0.5, 0.2)
-		&"victory":  # fanfarria: arpegio heroico, timbal y acorde final
-			var notes := [60.0, 64.0, 67.0, 72.0]
-			for i in notes.size():
-				s.tone(i * 0.11, 0.32, _hz(notes[i]), _hz(notes[i]), 0.2, 3, 0.005, 0.22, 0.0, 0.4)
-			s.tone(0.48, 0.6, 110.0, 70.0, 0.5, 0, 0.002, 0.2)
-			s.noise(0.48, 0.3, 0.3, 0.002, 0.08, 0.4, 0.1, 0.02)
+			s.band(0.0, 0.5, 0.6, 0.15, 0.15, 300.0, 1600.0, 1.3, 1)
+			s.room(0.7, 0.5, 0.18)
+		&"victory":  # fanfarria de metales: llamada heroica, timbales y acorde final con platillo
+			var calls := [[0.0, 67.0, 0.14], [0.15, 72.0, 0.14], [0.3, 76.0, 0.14], [0.45, 79.0, 0.45],
+				[0.95, 76.0, 0.14], [1.1, 79.0, 0.18]]
+			for c in calls:
+				_brass(s, float(c[0]), float(c[1]), float(c[2]), 0.16)
 			for m in [60.0, 64.0, 67.0, 72.0, 76.0]:
-				s.tone(0.48, 1.5, _hz(m), _hz(m), 0.1, 3, 0.01, 0.8, 0.005, 0.35)
-				s.tone(0.48, 1.5, _hz(m) * 1.004, _hz(m) * 1.004, 0.05, 2, 0.01, 0.8, 0.005, 0.2)
-			s.room(1.1, 0.6, 0.28)
-		&"defeat":  # descenso menor con golpe grave al final
-			var notes := [69.0, 65.0, 62.0, 57.0]
-			for i in notes.size():
-				var dur := 1.0 if i == notes.size() - 1 else 0.3
-				s.tone(i * 0.28, dur + 0.3, _hz(notes[i]), _hz(notes[i]) * (0.97 if i == 3 else 1.0), 0.16, 3, 0.01, dur, 0.005, 0.3)
-			s.tone(0.84, 0.9, 80.0, 40.0, 0.5, 0, 0.003, 0.3)
-			s.room(1.1, 0.6, 0.28)
+				_brass(s, 1.3, m, 2.0, 0.09)
+			for t in [0.45, 1.3]:
+				s.tone(t, 0.7, 98.0, 88.0, 0.7, 0, 0.002, 0.25)
+				s.band(t, 0.3, 0.25, 0.002, 0.08, 400.0, 200.0, 1.0, 0)
+			for k in 6:  # redoble del timbal antes del acorde
+				s.tone(1.0 + k * 0.05, 0.12, 92.0, 86.0, 0.18 + k * 0.05, 0, 0.002, 0.06)
+			s.band(1.3, 1.8, 0.35, 0.003, 0.7, 4500.0, 3500.0, 0.7, 1)
+			s.room(1.1, 0.55, 0.25)
+		&"defeat":  # trombón triste que baja («uah uah uah uaaah») sobre un grave sombrío
+			var falls := [[0.0, 64.0, 0.42], [0.5, 63.0, 0.42], [1.0, 62.0, 0.42], [1.5, 61.0, 1.5]]
+			for c in falls:
+				var t0: float = c[0]
+				var f := _hz(float(c[1]))
+				var dur: float = c[2]
+				var bend := 0.94 if c == falls[falls.size() - 1] else 1.0
+				s.tone(t0, dur, f, f * bend, 0.16, 2, 0.06, dur * 2.0, 0.006, 0.12)
+				s.tone(t0, dur, f * 0.5, f * 0.5 * bend, 0.12, 3, 0.06, dur * 2.0, 0.006, 0.3)
+			s.tone(0.0, 3.0, _hz(40.0), _hz(40.0), 0.25, 0, 0.6, 3.0)
+			s.tone(1.5, 1.2, 70.0, 40.0, 0.4, 0, 0.004, 0.4)
+			s.room(1.1, 0.55, 0.25)
 	return s
+
+
+## Nota de metal (trompeta) para la fanfarria: sierra suave + octava baja triangular,
+## con entrada breve y un leve vibrato.
+func _brass(s: Synth, t: float, midi: float, dur: float, amp: float) -> void:
+	var f := _hz(midi)
+	s.tone(t, dur, f, f, amp, 2, 0.025, dur * 3.0, 0.004, 0.22)
+	s.tone(t, dur, f * 0.5, f * 0.5, amp * 0.6, 3, 0.025, dur * 3.0, 0.004, 0.4)
+	s.tone(t, dur, f * 1.003, f * 1.003, amp * 0.4, 2, 0.03, dur * 3.0, 0.004, 0.15)
 
 
 ## Tema de menú «Horizonte»: sereno y amplio en re menor (Rem–Sib–Fa–Do). Solo ondas
@@ -625,74 +631,6 @@ func _render_menu() -> Synth:
 		s.tone(t, length * 1.1, f3 * 2.0, f3 * 2.0, 0.012, 0, 0.05, length)
 	s.widen()
 	return s
-
-
-## Tema de combate «Ímpetu»: enérgico en la menor (Lam–Fa–Do–Sol) a 128 pulsos: bombo a
-## negras, palmada en 2 y 4, bajo en corcheas, colchón y melodía heroica. Ondas filtradas
-## y percusión con caídas suaves: con fuerza pero sin chasquidos ni siseos.
-func _render_battle() -> Synth:
-	var beat := 60.0 / 128.0
-	var bars := 8
-	var s := Synth.new(bars * 4 * beat, RATE, true, _cancel)
-	s.fk = 22050.0 / RATE
-	s.smooth = true
-	var roots := [45, 41, 48, 43, 45, 41, 48, 43]
-	var chords := [[57, 60, 64], [57, 60, 65], [55, 60, 64], [55, 59, 62],
-		[57, 60, 64], [57, 60, 65], [55, 60, 64], [55, 59, 62]]
-	for bar in bars:
-		var t0 := bar * 4 * beat
-		for m in chords[bar]:
-			var f := _hz(float(m))
-			s.tone(t0, 4.4 * beat, f * 1.003, f * 1.003, 0.022, 2, 0.15, 1.0e6, 0.0, 0.12)
-			s.tone(t0, 4.4 * beat, f * 0.997, f * 0.997, 0.022, 3, 0.15, 1.0e6, 0.0, 0.3)
-		var root: int = roots[bar]
-		for e in 8:
-			var m := root + (12 if e % 2 == 1 else 0)
-			var fb := _hz(float(m))
-			s.tone(t0 + e * beat * 0.5, beat * 0.48, fb, fb, 0.12, 2, 0.004, 0.16, 0.0, 0.1)
-			s.tone(t0 + e * beat * 0.5, beat * 0.48, fb * 0.5, fb * 0.5, 0.1, 0, 0.004, 0.2)
-		for b in 4:
-			var tb := t0 + b * beat
-			_kick(s, tb)
-			if b == 1 or b == 3:
-				_snare(s, tb, 1.0)
-			_hat(s, tb + beat * 0.5, 1.0)
-		if bar == 7:
-			for k in 3:
-				_snare(s, t0 + 3.25 * beat + k * beat * 0.25, 0.45 + k * 0.15)
-	var melody := [
-		[0, 0.0, 76, 1.0], [0, 1.0, 72, 0.5], [0, 1.5, 74, 0.5], [0, 2.0, 76, 1.5], [0, 3.5, 79, 0.5],
-		[1, 0.0, 77, 1.0], [1, 1.0, 76, 0.5], [1, 1.5, 74, 0.5], [1, 2.0, 72, 2.0],
-		[2, 0.0, 72, 1.0], [2, 1.0, 74, 0.5], [2, 1.5, 76, 0.5], [2, 2.0, 79, 1.0], [2, 3.0, 76, 1.0],
-		[3, 0.0, 74, 1.5], [3, 1.5, 71, 0.5], [3, 2.0, 67, 2.0],
-		[4, 0.0, 81, 1.0], [4, 1.0, 79, 0.5], [4, 1.5, 76, 0.5], [4, 2.0, 79, 1.0], [4, 3.0, 81, 1.0],
-		[5, 0.0, 84, 1.0], [5, 1.0, 81, 1.0], [5, 2.0, 77, 1.0], [5, 3.0, 81, 1.0],
-		[6, 0.0, 79, 1.5], [6, 1.5, 76, 0.5], [6, 2.0, 72, 1.0], [6, 3.0, 76, 1.0],
-		[7, 0.0, 74, 1.0], [7, 1.0, 79, 1.0], [7, 2.0, 83, 1.0], [7, 3.0, 74, 1.0],
-	]
-	for n in melody:
-		var t: float = (int(n[0]) * 4 + float(n[1])) * beat
-		var f2 := _hz(float(n[2]))
-		var length: float = float(n[3]) * beat
-		s.tone(t, length, f2, f2, 0.075, 3, 0.012, length * 3.0, 0.003, 0.5)
-		s.tone(t, length, f2 * 0.5, f2 * 0.5, 0.04, 0, 0.012, length * 3.0)
-		s.tone(t, length, f2 * 1.004, f2 * 1.004, 0.02, 2, 0.02, length * 2.0, 0.0, 0.15)
-	s.widen()
-	return s
-
-
-func _kick(s: Synth, t: float) -> void:
-	s.tone(t, 0.3, 110.0, 45.0, 0.6, 0, 0.002, 0.12)
-
-
-func _snare(s: Synth, t: float, amp: float) -> void:
-	s.noise(t, 0.16, 0.16 * amp, 0.002, 0.05, 0.6, 0.4, 0.12)
-	s.tone(t, 0.12, 200.0, 170.0, 0.1 * amp, 0, 0.002, 0.05)
-
-
-func _hat(s: Synth, t: float, amp: float) -> void:
-	# Paso bajo ~6 kHz y paso alto: un «tss» corto y redondo, nunca un siseo.
-	s.noise(t, 0.05, 0.035 * amp, 0.002, 0.014, 1.0, 1.0, 0.5)
 
 
 ## Sintetizador mínimo: mezcla osciladores, FM y ruido en un búfer mono; la
@@ -875,6 +813,61 @@ class Synth:
 			if high:
 				z += hp * (v - z)
 				v -= z
+			env *= fall
+			var shape := env
+			if i < att:
+				shape *= i / att
+			if i > release_from:
+				shape *= (n - i) / rel
+			if idx >= size:
+				idx -= size
+			buf[idx] += v * shape
+			idx += 1
+
+	## Ruido por un filtro resonante (variable de estado): kind 0 paso bajo, 1 paso banda,
+	## 2 paso alto. La frecuencia barre f0→f1 (Hz) y q la resonancia. Es lo que da cuerpo
+	## realista: el «paf» de un golpe (banda media), el aire de un barrido (banda que sube),
+	## el rugido de una explosión (paso bajo que se cierra).
+	func band(at: float, dur: float, amp: float, attack: float, decay: float,
+			f0: float, f1: float, q := 0.8, kind := 1) -> void:
+		if cancel[0]:
+			return
+		var size := buf.size()
+		var start := int(at * rate)
+		var n := int(dur * rate)
+		if not loop:
+			n = mini(n, size - start)
+		if n <= 0:
+			return
+		var att := maxf(attack * rate, 1.0)
+		var fall := exp(-1.0 / maxf(decay * rate, 1.0))
+		var rel := clampf(n * 0.3, 0.01 * rate, 0.5 * rate)
+		var top := rate / 6.5  # límite de estabilidad del filtro
+		var fc := minf(f0, top)
+		var fmul := exp(log(minf(f1, top) / fc) / n)
+		var damp := 1.0 / maxf(q, 0.5)
+		var low := 0.0
+		var mid := 0.0
+		var env := amp
+		var idx := start
+		var release_from := n - rel
+		for i in n:
+			var f := 2.0 * sin(PI * fc / rate)
+			var x := rng.randf() * 2.0 - 1.0
+			low += f * mid
+			var high := x - low - damp * mid
+			mid += f * high
+			var v: float
+			if kind == 0:
+				v = low
+			elif kind == 1:
+				v = mid * damp
+			else:
+				v = high
+			# Compensa la energía: un filtro estrecho o grave deja pasar menos ruido.
+			var width := fc * (damp if kind == 1 else 1.0)
+			v *= minf(sqrt(0.25 * rate / maxf(width, 20.0)), 12.0) * 0.35
+			fc *= fmul
 			env *= fall
 			var shape := env
 			if i < att:
