@@ -120,9 +120,20 @@ func register(username: String, password: String, confirm: String) -> String:
 
 ## Inicia sesión. Devuelve "" si salió bien o el mensaje de error.
 func sign_in(username: String, password: String, remember: bool) -> String:
-	var account: Dictionary = _data["accounts"].get(username.strip_edges().to_lower(), {})
+	var raw_account: Variant = _data["accounts"].get(username.strip_edges().to_lower(), {})
 	# Mismo mensaje para usuario y contraseña: no revela qué cuentas existen.
-	if account.is_empty() or _hash_password(password, account["salt"]) != account["hash"]:
+	if not raw_account is Dictionary:
+		return "Usuario o contraseña incorrectos."
+	var account: Dictionary = raw_account
+	var salt: Variant = account.get("salt", "")
+	var expected_hash: Variant = account.get("hash", "")
+	var stored_username: Variant = account.get("username", "")
+	if not salt is String or not expected_hash is String or not stored_username is String \
+			or salt.is_empty() or expected_hash.is_empty() or stored_username.is_empty():
+		return "Usuario o contraseña incorrectos."
+	var password_salt: String = salt
+	var password_hash: String = expected_hash
+	if _hash_password(password, password_salt) != password_hash:
 		return "Usuario o contraseña incorrectos."
 	_start_session(account, remember)
 	return ""
@@ -132,9 +143,10 @@ func sign_in(username: String, password: String, remember: bool) -> String:
 func try_auto_sign_in() -> bool:
 	if not _data["remember"]:
 		return false
-	var account: Dictionary = _data["accounts"].get(_data["last_user"], {})
-	if account.is_empty():
+	var raw_account: Variant = _data["accounts"].get(_data["last_user"], {})
+	if not raw_account is Dictionary:
 		return false
+	var account: Dictionary = raw_account
 	_start_session(account, true)
 	return true
 
@@ -330,14 +342,30 @@ func _is_player(node: Node) -> bool:
 
 func _start_session(account: Dictionary, remember: bool) -> void:
 	current = account
-	current["last_login"] = int(Time.get_unix_time_from_system())
-	_data["last_user"] = String(account["username"]).to_lower()
+	var now := int(Time.get_unix_time_from_system())
+	current["username"] = str(current.get("username", _data.get("last_user", "")))
+	current["created"] = int(current.get("created", now))
+	current["last_login"] = now
+	current["motto"] = str(current.get("motto", ""))
+	current["favorite"] = clampi(int(current.get("favorite", 0)), 0, GameSession.ROSTER.size() - 1)
+	current["emblem_color"] = clampi(int(current.get("emblem_color", 0)), 0, EMBLEM_COLORS.size() - 1)
+	current["emblem_symbol"] = clampi(int(current.get("emblem_symbol", 0)), 0, EMBLEM_SYMBOLS.size() - 1)
+	current["xp"] = maxi(0, int(current.get("xp", 0)))
+	current["wins"] = maxi(0, int(current.get("wins", 0)))
+	current["losses"] = maxi(0, int(current.get("losses", 0)))
+	current["best_combo"] = maxi(0, int(current.get("best_combo", 0)))
+	current["stages_cleared"] = clampi(int(current.get("stages_cleared", 0)), 0, GameSession.STAGES.size())
+	var fighters: Variant = current.get("fighters", {})
+	current["fighters"] = fighters if fighters is Dictionary else {}
+	var history: Variant = current.get("history", [])
+	current["history"] = history if history is Array else []
+	_data["last_user"] = String(current["username"]).to_lower()
 	_data["remember"] = remember
 	_recorded_matches.clear()
 	_combo = 0
-	GameSession.select_player(int(current["favorite"]))
+	GameSession.select_player(current["favorite"])
 	_save()
-	signed_in.emit(account["username"])
+	signed_in.emit(current["username"])
 
 
 func _hash_password(password: String, salt: String) -> String:
