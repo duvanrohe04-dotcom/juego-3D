@@ -12,11 +12,37 @@ const LEFT_BOTTOM := Vector2(0, 1)
 const LEFT_TOP := Vector2(0, 0)
 const CENTER_BOTTOM := Vector2(0.5, 1)
 
+## Distribución de fábrica: id -> [texto, acción, radio, color, ancla, centro desde el ancla].
+## Mano derecha en abanico alrededor del pulgar (el botón grande es el más usado y los de
+## energía quedan más lejos); subir / bajar encima del joystick; pausa bajo la barra de vida.
+const DEFAULT_BUTTONS := {
+	"attack_light": ["GOLPE", &"attack_light", 104, Color(1.0, 0.55, 0.25), RIGHT_BOTTOM, Vector2(-165, -165)],
+	"ki_blast": ["KI", &"ki_blast", 70, Color(0.35, 0.8, 1.0), RIGHT_BOTTOM, Vector2(-350, -105)],
+	"beam": ["RAYO", &"beam", 70, Color(0.75, 0.4, 1.0), RIGHT_BOTTOM, Vector2(-325, -285)],
+	"dash": ["ESQUIVA", &"dash", 62, Color(0.4, 1.0, 0.6), RIGHT_BOTTOM, Vector2(-150, -365)],
+	"charge_ki": ["CARGAR", &"charge_ki", 56, Color(1.0, 0.85, 0.3), RIGHT_BOTTOM, Vector2(-515, -85)],
+	"block": ["BLOQ.", &"block", 56, Color(0.7, 0.75, 0.85), RIGHT_BOTTOM, Vector2(-495, -225)],
+	"transform": ["TRANSF.", &"transform", 56, Color(1.0, 0.35, 0.45), RIGHT_BOTTOM, Vector2(-465, -375)],
+	"fly_up": ["SUBIR", &"fly_up", 56, Color(0.6, 0.9, 1.0), LEFT_BOTTOM, Vector2(85, -478)],
+	"fly_down": ["BAJAR", &"fly_down", 56, Color(0.6, 0.9, 1.0), LEFT_BOTTOM, Vector2(85, -360)],
+	"pause": ["II", &"", 36, Color(0.2, 0.2, 0.25), LEFT_TOP, Vector2(62, 222)],
+}
+const MIN_SCALE := 0.7
+const MAX_SCALE := 1.5
+
+## Pantalla «Controles» del perfil: los botones se arrastran en vez de pulsarse.
+var editing := false
+## Distribución a usar; si no se da, la del perfil con sesión iniciada.
+var layout: Dictionary = {}
+var button_scale := 1.0
+
 var _root: Control
 var _combat: Control
 var _after_match: Control
 var _next_button: TouchButton
 var _vibrate_cooldown := 0.0
+var _joystick: TouchJoystick
+var _buttons: Array[TouchButton] = []
 
 
 func _ready() -> void:
@@ -25,6 +51,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if "--touch" in OS.get_cmdline_user_args():
 		Input.emulate_touch_from_mouse = true
+	if layout.is_empty() and not editing:
+		layout = PlayerProfiles.touch_layout()
+	button_scale = clampf(float(layout.get("scale", 1.0)), MIN_SCALE, MAX_SCALE)
 
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -42,24 +71,27 @@ func _ready() -> void:
 	_combat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_combat.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_combat)
-	_combat.add_child(TouchJoystick.new())
+	_joystick = TouchJoystick.new()
+	_joystick.editing = editing
+	_joystick.home = _saved_point("joystick", TouchJoystick.IDLE_CENTER)
+	_combat.add_child(_joystick)
 
-	# Mano derecha, en abanico alrededor del pulgar: el botón grande es el más usado
-	# y los de energía quedan más lejos. Compacto para caber en pantallas bajas.
-	_add(_combat, "GOLPE", &"attack_light", 104, Color(1.0, 0.55, 0.25), RIGHT_BOTTOM, Vector2(-165, -165))
-	_add(_combat, "KI", &"ki_blast", 70, Color(0.35, 0.8, 1.0), RIGHT_BOTTOM, Vector2(-350, -105))
-	_add(_combat, "RAYO", &"beam", 70, Color(0.75, 0.4, 1.0), RIGHT_BOTTOM, Vector2(-325, -285))
-	_add(_combat, "ESQUIVA", &"dash", 62, Color(0.4, 1.0, 0.6), RIGHT_BOTTOM, Vector2(-150, -365))
-	_add(_combat, "CARGAR", &"charge_ki", 56, Color(1.0, 0.85, 0.3), RIGHT_BOTTOM, Vector2(-515, -85))
-	_add(_combat, "BLOQ.", &"block", 56, Color(0.7, 0.75, 0.85), RIGHT_BOTTOM, Vector2(-495, -225))
-	_add(_combat, "TRANSF.", &"transform", 56, Color(1.0, 0.35, 0.45), RIGHT_BOTTOM, Vector2(-465, -375))
-	# Mano izquierda, encima del joystick: subir / bajar volando
-	_add(_combat, "SUBIR", &"fly_up", 56, Color(0.6, 0.9, 1.0), LEFT_BOTTOM, Vector2(85, -478))
-	_add(_combat, "BAJAR", &"fly_down", 56, Color(0.6, 0.9, 1.0), LEFT_BOTTOM, Vector2(85, -360))
+	for id in DEFAULT_BUTTONS:
+		var spec: Array = DEFAULT_BUTTONS[id]
+		var radius: float = float(spec[2]) * button_scale
+		var button := _add(_combat, spec[0], spec[1], radius, spec[3], spec[4], _saved_point(id, spec[5]))
+		button.id = id
+		button.editing = editing
+		if id == "pause":
+			button.key = KEY_ESCAPE
+		_buttons.append(button)
+	# Si la pantalla es más pequeña que donde se guardó, nada queda fuera.
+	_combat.resized.connect(_keep_inside)
+	_keep_inside.call_deferred()
 
-	# Pausa: arriba a la izquierda, bajo la barra de vida (no tapa el título del nivel).
-	var menu := _add(_combat, "II", &"", 36, Color(0.2, 0.2, 0.25), LEFT_TOP, Vector2(62, 222))
-	menu.key = KEY_ESCAPE
+	if editing:
+		visible = true
+		return
 
 	_after_match = Control.new()
 	_after_match.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -99,8 +131,57 @@ func _input(event: InputEvent) -> void:
 
 
 func _exit_tree() -> void:
-	if Platform.touch_active:
+	if Platform.touch_active and not editing:
 		InputSetup.set_mouse_actions(true)
+
+
+## Posición guardada en el perfil para un control, o la de fábrica.
+func _saved_point(id: String, fallback: Vector2) -> Vector2:
+	var value: Variant = layout.get(id)
+	if value is Array and value.size() == 2:
+		return Vector2(float(value[0]), float(value[1]))
+	return fallback
+
+
+func _keep_inside() -> void:
+	for button in _buttons:
+		if is_instance_valid(button):
+			button.keep_inside()
+	if is_instance_valid(_joystick):
+		_joystick.keep_inside()
+
+
+## Distribución actual, lista para guardar en el perfil (pantalla «Controles»).
+func current_layout() -> Dictionary:
+	var result := {"scale": snappedf(button_scale, 0.01)}
+	result["joystick"] = [roundf(_joystick.home.x), roundf(_joystick.home.y)]
+	for button in _buttons:
+		var c := button.center_offset()
+		result[button.id] = [roundf(c.x), roundf(c.y)]
+	return result
+
+
+## Todos los controles a su sitio y tamaño de fábrica.
+func reset_layout() -> void:
+	button_scale = 1.0
+	_joystick.home = TouchJoystick.IDLE_CENTER
+	_joystick.queue_redraw()
+	for button in _buttons:
+		var spec: Array = DEFAULT_BUTTONS[button.id]
+		button.radius = float(spec[2])
+		button.place(spec[4], spec[5])
+		button.queue_redraw()
+
+
+## Cambia el tamaño de todos los botones (el centro de cada uno no se mueve).
+func set_button_scale(value: float) -> void:
+	button_scale = clampf(value, MIN_SCALE, MAX_SCALE)
+	for button in _buttons:
+		var center := button.center_offset()
+		button.radius = float(DEFAULT_BUTTONS[button.id][2]) * button_scale
+		button.place(DEFAULT_BUTTONS[button.id][4], center)
+		button.keep_inside()
+		button.queue_redraw()
 
 
 func _set_active(active: bool) -> void:

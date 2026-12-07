@@ -280,10 +280,14 @@ func _history_row(match_data: Dictionary) -> Control:
 	return holder
 
 
-## Cuenta, arriba a la derecha: editar perfil y cerrar sesión.
+## Cuenta, arriba a la derecha: controles táctiles, editar perfil y cerrar sesión.
 func _account_buttons(accent: Color) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
+	var controls := UIStyle.button("Controles", UIStyle.CYAN, false, "fist")
+	controls.custom_minimum_size.x = 200
+	controls.pressed.connect(func() -> void: go(CONTROLS_SCENE))
+	row.add_child(controls)
 	var edit := UIStyle.button("Editar perfil", accent, false, "edit")
 	edit.custom_minimum_size.x = 220
 	edit.pressed.connect(func() -> void: go(SETTINGS_SCENE))

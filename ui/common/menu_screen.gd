@@ -9,6 +9,7 @@ extends Node3D
 const LOGIN_SCENE := "res://ui/account/login_screen.tscn"
 const PROFILE_SCENE := "res://ui/account/profile_screen.tscn"
 const SETTINGS_SCENE := "res://ui/account/settings_screen.tscn"
+const CONTROLS_SCENE := "res://ui/account/controls_screen.tscn"
 const STAGE_SELECT_SCENE := "res://ui/campaign/stage_select.tscn"
 const BATTLE_SCENE := "res://main.tscn"
 

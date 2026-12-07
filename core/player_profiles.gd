@@ -194,6 +194,21 @@ func update_profile(changes: Dictionary) -> void:
 	profile_changed.emit()
 
 
+## Distribución de los controles táctiles elegida por el jugador (vacía = la de fábrica):
+## {"<id del botón>": [x, y], "joystick": [x, y], "scale": tamaño}. Las posiciones son el
+## centro respecto a la esquina de pantalla de cada control (ver TouchControls).
+func touch_layout() -> Dictionary:
+	var layout: Variant = current.get("touch_layout", {})
+	return layout if layout is Dictionary else {}
+
+
+func set_touch_layout(layout: Dictionary) -> void:
+	if not is_signed_in():
+		return
+	current["touch_layout"] = layout.duplicate(true)
+	_save()
+
+
 func emblem_color() -> Color:
 	return EMBLEM_COLORS[int(current.get("emblem_color", 0))]
 
